@@ -35,7 +35,15 @@ jobs:
       - name: Run tests
         run: npm test
       - name: Build website for the repository URL
-        run: npm run build -- --base=/universal-metro-feed/
+        env:
+          VITE_CLOCKFACE_BASE_URL: ${{ vars.VITE_CLOCKFACE_BASE_URL }}
+          VITE_CLOCKFACE_RUN_ID: ${{ vars.VITE_CLOCKFACE_RUN_ID }}
+          VITE_PATH_CLOCKFACE_RUN_ID: ${{ vars.VITE_PATH_CLOCKFACE_RUN_ID }}
+        run: |
+          : "${VITE_CLOCKFACE_BASE_URL:?Set the VITE_CLOCKFACE_BASE_URL Actions variable}"
+          : "${VITE_CLOCKFACE_RUN_ID:?Set the VITE_CLOCKFACE_RUN_ID Actions variable}"
+          : "${VITE_PATH_CLOCKFACE_RUN_ID:?Set the VITE_PATH_CLOCKFACE_RUN_ID Actions variable}"
+          npm run build -- --base=/universal-metro-feed/
       - name: Configure GitHub Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - name: Upload website

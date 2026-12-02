@@ -5,6 +5,7 @@ import {
 } from "../../lib/timetable";
 import type { TimetableLoader } from "../runtime";
 import { clockfaceTime, parseClockfaceRuns, type ClockfaceTrainRun } from "../clockface/station-timetable";
+import { validateClockfaceRun } from "../clockface/validate-run";
 
 interface PathClockfaceSchedule {
   baseUrl: string;
@@ -12,7 +13,7 @@ interface PathClockfaceSchedule {
 }
 
 interface PathCalendar extends CalendarPayload {
-  sourceParseRunId: string;
+  sourceContentHash: string;
 }
 
 type PathDirection = "ToNY" | "ToNJ";
@@ -43,7 +44,8 @@ const stationStops: Record<string, Partial<Record<PathDirection, readonly StopSe
 
 function isPathCalendar(value: unknown): value is PathCalendar {
   return value !== null && typeof value === "object" &&
-    typeof (value as PathCalendar).sourceParseRunId === "string" &&
+    typeof (value as PathCalendar).sourceContentHash === "string" &&
+    /^[0-9a-f]{64}$/.test((value as PathCalendar).sourceContentHash) &&
     Array.isArray((value as PathCalendar).calendar) && Array.isArray((value as PathCalendar).exceptions);
 }
 
@@ -78,12 +80,13 @@ export function pathClockfaceTimetableLoader(config: PathClockfaceSchedule): Tim
     const calendarRequest = fetch(assetUrl("/providers/path-rail/calendar.json"), { signal }).then(async (response) => {
       if (!response.ok) throw new Error("The PATH service calendar could not be loaded.");
       const value: unknown = await response.json();
-      if (!isPathCalendar(value) || value.sourceParseRunId !== config.runId) {
-        throw new Error("The PATH service calendar does not match the configured Clockface run.");
+      if (!isPathCalendar(value)) {
+        throw new Error("The PATH service calendar is invalid.");
       }
       return value;
     });
     const [calendar, ...runGroups] = await Promise.all([calendarRequest, ...requests]);
+    await validateClockfaceRun(baseUrl, config.runId, "path", calendar.sourceContentHash, signal);
     const shard: TimetableShard = { services: {} };
     const directionId = direction === "ToNY" ? "0" : "1";
     runGroups.forEach((runs, index) => addRuns(shard, runs, directionId, selections[index]!));

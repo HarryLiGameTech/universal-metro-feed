@@ -6,6 +6,7 @@ import {
 import { loadProviderCatalog, type ProviderManifest } from "../registry";
 import type { TimetableLoader } from "../runtime";
 import { clockfaceTime, parseClockfaceRuns, type ClockfaceTime } from "./station-timetable";
+import { validateClockfaceRun } from "./validate-run";
 
 interface GtfsCalendar extends CalendarPayload {
   sourceContentHash: string;
@@ -20,27 +21,6 @@ async function json(url: string, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`Clockface could not load ${url} (${response.status}).`);
   return response.json() as Promise<unknown>;
-}
-
-// A Clockface run must belong to the requested provider and the exact GTFS
-// snapshot used to build the station directory and local service calendar.
-async function validateRun(baseUrl: string, runId: string, providerId: string, calendar: GtfsCalendar, signal?: AbortSignal) {
-  const [provider, run] = await Promise.all([
-    json(`${baseUrl}/v1/providers/${encodeURIComponent(providerId)}`, signal),
-    json(`${baseUrl}/v1/runs/${encodeURIComponent(runId)}`, signal),
-  ]);
-  if (!record(provider) || provider.providerId !== providerId || !Array.isArray(provider.sources) ||
-      !record(run) || run.sourceParseRunId !== runId || run.status !== "succeeded") {
-    throw new Error(`Clockface ${providerId} provider or parse run does not match this timetable.`);
-  }
-  const sourceIds = provider.sources.filter(record).map((source) => source.sourceId).filter((id): id is string => typeof id === "string");
-  const versionGroups = await Promise.all(sourceIds.map((sourceId) =>
-    json(`${baseUrl}/v1/sources/${encodeURIComponent(sourceId)}/versions?limit=500`, signal)));
-  if (!versionGroups.some((versions) => Array.isArray(versions) && versions.some((version) =>
-    record(version) && version.sourceContentVersionId === run.sourceContentVersionId &&
-    version.contentHash === calendar.sourceContentHash))) {
-    throw new Error(`Clockface ${providerId} run does not match the published GTFS calendar.`);
-  }
 }
 
 function scheduleTime(value: ClockfaceTime | null | undefined): string | null {
@@ -85,7 +65,7 @@ export function gtfsClockfaceTimetableLoader(manifest: ProviderManifest, baseUrl
       throw new Error(`The ${providerId} service calendar does not match the configured Clockface run.`);
     }
     const calendar = calendarValue as unknown as GtfsCalendar;
-    await validateRun(root, runId, providerId, calendar, signal);
+    await validateClockfaceRun(root, runId, providerId, calendar.sourceContentHash, signal);
     const shard: TimetableShard = { services: {} };
     const selectedRoutes = new Set(routeIds);
     for (const run of parseClockfaceRuns(timetableValue, stationId)) {
