@@ -15,9 +15,16 @@ def rows(archive, name):
         yield from csv.DictReader(io.TextIOWrapper(source, encoding="utf-8-sig", newline=""))
 
 
-provider_id, zip_name, parse_run_id = sys.argv[1:4]
-if provider_id not in {"bart", "cta"}:
-    raise SystemExit("Expected provider ID bart or cta")
+arguments = sys.argv[1:]
+usage = "Usage: generate-calendar.py <bart|cta> <GTFS.zip> <run-id> OR path-rail <GTFS.zip>"
+if len(arguments) not in {2, 3}:
+    raise SystemExit(usage)
+provider_id, zip_name = arguments[:2]
+if provider_id not in {"bart", "cta", "path-rail"}:
+    raise SystemExit(usage)
+if len(arguments) != (2 if provider_id == "path-rail" else 3):
+    raise SystemExit(usage)
+parse_run_id = arguments[2] if provider_id != "path-rail" else None
 zip_path = Path(zip_name)
 with zipfile.ZipFile(zip_path) as archive:
     calendar = [
@@ -41,10 +48,11 @@ with zipfile.ZipFile(zip_path) as archive:
 
 output = Path("public/providers") / provider_id / "calendar.json"
 output.parent.mkdir(parents=True, exist_ok=True)
-output.write_text(json.dumps({
-    "sourceContentHash": hashlib.sha256(zip_path.read_bytes()).hexdigest(),
-    "sourceParseRunId": parse_run_id,
-    "calendar": calendar,
-    "exceptions": exceptions,
-}, separators=(",", ":")) + "\n")
+payload = {"sourceContentHash": hashlib.sha256(zip_path.read_bytes()).hexdigest()}
+if parse_run_id is not None:
+    payload["sourceParseRunId"] = parse_run_id
+payload.update(calendar=calendar, exceptions=exceptions)
+contents = (json.dumps(payload, indent=2) if provider_id == "path-rail"
+            else json.dumps(payload, separators=(",", ":")))
+output.write_text(contents + "\n")
 print(f"Generated {output} with {len(calendar)} services and {len(exceptions)} exceptions")
