@@ -1,6 +1,6 @@
 import { estimatedTime } from "../../domain/strict-time";
 import type { Arrival, ArrivalSnapshot } from "../../types";
-import { catalogUrlForProvider, loadProviderCatalog, type ProviderManifest } from "../registry";
+import { catalogUrlForProvider, isProxyAccessUrl, loadProviderCatalog, type ProviderManifest } from "../registry";
 import type { ProviderRuntime } from "../runtime";
 import { pathClockfaceTimetableLoader } from "./clockface-timetable";
 
@@ -74,7 +74,7 @@ export function decodeRidePath(value: unknown): PathPrediction[] {
   return predictions;
 }
 
-/** Browser access uses a same-origin proxy because the official endpoint has no CORS header. */
+/** Browser access uses a proxy because the official endpoint has no CORS header. */
 export function createPathRuntime(manifest: ProviderManifest): ProviderRuntime {
   if (manifest.id !== "path-rail" || manifest.predictions.kind !== "proprietary-http" ||
       manifest.predictions.adapter !== "path-ridepath" || manifest.predictions.urlTemplate !== OFFICIAL_FEED ||
@@ -90,7 +90,7 @@ export function createPathRuntime(manifest: ProviderManifest): ProviderRuntime {
 
   async function loadArrivals(stationId: string, routeIds: readonly string[], direction: string, signal?: AbortSignal): Promise<ArrivalSnapshot> {
     if (!accessUrl) throw new Error("The PATH feed proxy has not been configured for this website yet.");
-    if (!accessUrl.startsWith("/") || accessUrl.startsWith("//")) throw new Error("The PATH feed proxy must be a same-origin path.");
+    if (!isProxyAccessUrl(accessUrl)) throw new Error("The PATH feed proxy must be a same-origin path or HTTPS URL without credentials or query parameters.");
     if (routeIds.length !== 1 || routeIds[0] !== ROUTE_ID) throw new Error("Select the PATH service.");
     const catalog = await loadProviderCatalog(catalogUrl, manifest.id);
     const station = catalog.stations.find((item) => item.id === stationId);

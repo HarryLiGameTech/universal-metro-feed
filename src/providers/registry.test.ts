@@ -90,6 +90,20 @@ describe("provider configuration", () => {
       .toEqual(["ToNJ", "ToNY"]);
   });
 
+  it("accepts a fixed HTTPS PATH proxy URL and rejects credentials and insecure URLs", () => {
+    const predictions = pathManifestFixture.predictions;
+    expect(parseProviderManifest({
+      ...pathManifestFixture,
+      predictions: { ...predictions, accessUrl: "https://transit.example.org/path-feed" },
+    }, "path-rail").predictions).toMatchObject({ accessUrl: "https://transit.example.org/path-feed" });
+    for (const accessUrl of ["http://transit.example.org/path-feed", "https://user:secret@transit.example.org/path-feed", "https://transit.example.org/path-feed?token=secret"]) {
+      expect(() => parseProviderManifest({
+        ...pathManifestFixture,
+        predictions: { ...predictions, accessUrl },
+      }, "path-rail")).toThrow("Invalid provider manifest");
+    }
+  });
+
   it("pairs Toei's dynamic feeds with local references without enabling static schedules", () => {
     expect(parseProviderRegistry(registryFixture).providers.find((provider) => provider.id === "toei-subway"))
       .toMatchObject({

@@ -18,7 +18,7 @@ export interface ProprietaryHttpConfig {
   kind: "proprietary-http";
   adapter: string;
   urlTemplate: string;
-  /** Same-origin proxy for sources that do not permit browser CORS requests. */
+  /** Same-origin path or HTTPS proxy that permits the website's CORS origin. */
   accessUrl?: string;
 }
 
@@ -70,11 +70,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value);
 }
 
+export function isProxyAccessUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !value || value.includes("?") || value.includes("#")) return false;
+  if (value.startsWith("/") && !value.startsWith("//")) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 function isHttpConfig(value: Record<string, unknown>): boolean {
   if (typeof value.adapter !== "string" || !value.adapter || typeof value.urlTemplate !== "string" ||
-      (value.accessUrl !== undefined && (typeof value.accessUrl !== "string" ||
-        (value.accessUrl !== "" && (!value.accessUrl.startsWith("/") || value.accessUrl.startsWith("//") ||
-          value.accessUrl.includes("?") || value.accessUrl.includes("#")))))) return false;
+      (value.accessUrl !== undefined && value.accessUrl !== "" && !isProxyAccessUrl(value.accessUrl))) return false;
   try {
     return new URL(value.urlTemplate).protocol === "https:";
   } catch {

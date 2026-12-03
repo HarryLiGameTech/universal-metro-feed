@@ -68,6 +68,23 @@ describe("official PATH RidePATH adapter", () => {
     expect(runtime.loadTimetable).toBeTypeOf("function");
   });
 
+  it("reads the same feed through a separate HTTPS proxy in production", async () => {
+    const proxyUrl = "https://transit.example.org/path-feed";
+    vi.stubEnv("VITE_PATH_ACCESS_URL", proxyUrl);
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/providers/path-rail/catalog.json") return Response.json(catalogFixture);
+      if (String(input) === proxyUrl) return Response.json(payload);
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const runtime = await runtimeForProvider(manifest);
+    expect((await runtime.loadArrivals("JSQ", ["PATH"], "ToNY")).arrivals)
+      .toMatchObject([{ destinationId: "WTC", direction: "ToNY" }]);
+    expect(fetchMock).toHaveBeenCalledWith(proxyUrl, expect.objectContaining({
+      cache: "no-store", headers: { Accept: "application/json" },
+    }));
+  });
+
   it("rejects malformed times and an absent production proxy instead of showing an empty board", async () => {
     expect(() => decodeRidePath({ results: [{ consideredStation: "JSQ", destinations: [
       { label: "ToNJ", messages: [{ ...payload.results[0]!.destinations[0]!.messages[0], secondsToArrival: "soon" }] },
@@ -78,5 +95,18 @@ describe("official PATH RidePATH adapter", () => {
     const runtime = await runtimeForProvider(manifest);
     await expect(runtime.loadArrivals("JSQ", ["PATH"], "ToNJ"))
       .rejects.toThrow("proxy has not been configured");
+  });
+
+  it.each([
+    "http://transit.example.org/path-feed",
+    "//transit.example.org/path-feed",
+    "https://user:secret@transit.example.org/path-feed",
+    "https://transit.example.org/path-feed?key=secret",
+    "https://transit.example.org/path-feed#fragment",
+  ])("rejects an unsafe PATH proxy URL: %s", async (accessUrl) => {
+    vi.stubEnv("VITE_PATH_ACCESS_URL", accessUrl);
+    const runtime = await runtimeForProvider(manifest);
+    await expect(runtime.loadArrivals("JSQ", ["PATH"], "ToNY"))
+      .rejects.toThrow("same-origin path or HTTPS URL");
   });
 });
