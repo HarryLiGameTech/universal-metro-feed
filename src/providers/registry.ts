@@ -1,4 +1,5 @@
 import type { Route, Station } from "../types";
+import type { OriginDeparturePolicy } from "../domain/train-movement";
 import { assetUrl } from "../lib/asset-url";
 
 export interface ProviderDescriptor {
@@ -43,6 +44,7 @@ export interface ProviderManifest {
   timezone: string;
   sourceUrl?: string;
   refreshIntervalMs?: number;
+  originDeparture?: OriginDeparturePolicy;
   defaultStationId?: string;
   topology: TopologyConfig;
   schedule: { kind: "gtfs-static" | "none" } |
@@ -147,6 +149,12 @@ export function parseProviderRegistry(value: unknown): ProviderRegistry {
   return value as unknown as ProviderRegistry;
 }
 
+function isOriginDeparturePolicy(value: unknown) {
+  const valid = (seconds: unknown) => typeof seconds === "number" && Number.isSafeInteger(seconds) && seconds >= 0;
+  return isRecord(value) && (value.departingSeconds === undefined || valid(value.departingSeconds)) &&
+    (value.byRoute === undefined || (isRecord(value.byRoute) && Object.values(value.byRoute).every(valid)));
+}
+
 export function parseProviderManifest(value: unknown, expectedId: string): ProviderManifest {
   if (!isRecord(value) || value.schemaVersion !== 1 || value.id !== expectedId ||
       typeof value.timezone !== "string" || !isRecord(value.topology) ||
@@ -166,6 +174,7 @@ export function parseProviderManifest(value: unknown, expectedId: string): Provi
       (value.observations !== undefined && !isOptionalGtfsRealtimeConfig(value.observations)) ||
       (value.alerts !== undefined && !isOptionalGtfsRealtimeConfig(value.alerts)) ||
       (value.sourceUrl !== undefined && typeof value.sourceUrl !== "string") ||
+      (value.originDeparture !== undefined && !isOriginDeparturePolicy(value.originDeparture)) ||
       (value.defaultStationId !== undefined && typeof value.defaultStationId !== "string") ||
       (value.refreshIntervalMs !== undefined && (typeof value.refreshIntervalMs !== "number" || value.refreshIntervalMs < 5_000))) {
     throw new Error(`Invalid provider manifest: ${expectedId}`);

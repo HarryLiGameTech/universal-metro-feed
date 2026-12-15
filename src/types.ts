@@ -1,4 +1,5 @@
 import type { StrictTime } from "./domain/strict-time";
+import type { TrainMovement } from "./domain/train-movement";
 import type { IdentityStability } from "./domain/resolver";
 
 /** Provider-scoped direction ID (for example MTA N/S or GTFS 0/1). */
@@ -40,6 +41,9 @@ export interface Station {
 export interface Arrival {
   id: string;
   tripId: string | null;
+  /** Disambiguate repeating trip IDs across service days. */
+  serviceDate?: string;
+  movement?: TrainMovement;
   identityStability?: IdentityStability;
   timeSource?: "schedule" | "prediction";
   /** A direction label must not claim to be this particular train's destination. */

@@ -41,6 +41,21 @@ function render(arrivals: Arrival[], boardRuntime = runtime) {
 }
 afterEach(() => vi.useRealTimers());
 
+it("distinguishes a predicted origin from a confirmed stop and honors the runtime's route policy", () => {
+  const predicted: Arrival = {
+    ...arrival, timeSource: "prediction", eventKind: "departure", eventTime: now + 43,
+    movement: { state: "origin-departure", expectedDepartureAt: estimatedTime(now + 43, "Asia/Shanghai", "second"),
+      observedAt: exactTime(now - 1, "Asia/Shanghai"), validUntil: exactTime(now + 89, "Asia/Shanghai") },
+  };
+  const board = { ...runtime, arrivalSource: "prediction" as const };
+  expect(render([predicted], board)).toContain("Departing");
+  const html = render([predicted], { ...board, originDeparture: { byRoute: { "8": 15 } } });
+  expect(html).toContain("Departs In");
+  expect(html).toContain('class="arrival-countdown"');
+  expect(html).toContain(">043</time>");
+  expect(html).not.toContain("In Station");
+});
+
 describe("schedule-only arrival board", () => {
   it("renders planned seconds in white without a trip ID, button, disclosure, or live/delay claims", () => {
     const html = render([arrival]);

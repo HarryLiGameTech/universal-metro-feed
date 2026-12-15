@@ -6,6 +6,8 @@ export { shiftDateKey, timetableDayTypeForDate, timetableDayLabels } from "./ser
 export interface RawTimetableEvent {
   tripId?: string;
   routeId?: string;
+  stopSequence?: number;
+  previousStopId?: string;
   arrival: string | null;
   departure: string | null;
 }

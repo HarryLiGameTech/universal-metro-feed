@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarClock, ChevronDown, Radio, RefreshCw } from "luc
 import { useArrivals } from "../hooks/useArrivals";
 import { useClock } from "../hooks/useClock";
 import { directionDisplay } from "../lib/platform-selection";
-import { arrivalIdentity, visibleArrivals } from "../lib/arrival-board-state";
+import { arrivalIdentity, atStation, visibleArrivals } from "../lib/arrival-board-state";
 import { compactTripId } from "../lib/trip-label";
 import { presentStrictTime } from "../domain/strict-time";
 import type { ProviderRuntime } from "../providers/runtime";
@@ -36,7 +36,9 @@ export function ArrivalBoard({ providerId, timezone, runtime, station, routeIds 
   const platformKey = `${providerId}:${station?.id ?? ""}:${direction}:${routeIds.join(",")}`;
   useEffect(() => setExpandedTrip(null), [platformKey]);
   const selectedArrival = runtime.loadTripPath && expandedTrip?.platformKey === platformKey ? expandedTrip.arrival : null;
-  const arrivals = visibleArrivals(query.data?.arrivals ?? [], nowSeconds, selectedArrival, feedScope ? 12 : 4);
+  const arrivals = visibleArrivals(query.data?.arrivals ?? [], nowSeconds, selectedArrival,
+    feedScope ? 12 : 4, scheduled, runtime.originDeparture);
+  const nextIndex = arrivals.findIndex(row => row.fromFeed && !row.retained && !atStation(row));
   const ageTimestamp = query.data ? scheduled ? query.data.fetchedAt : query.data.feedTimestamp : null;
   const feedAge = ageTimestamp != null ? Math.max(0, nowSeconds - ageTimestamp) : Infinity;
   const isStale = ageTimestamp != null && feedAge > Math.max(90, runtime.refreshIntervalMs / 1_000 * 3);
@@ -97,11 +99,13 @@ export function ArrivalBoard({ providerId, timezone, runtime, station, routeIds 
         </div>
       ) : (
         <ol className="arrival-list">
-          {arrivals.map(({ arrival, retained, fromFeed }, index) => {
+          {arrivals.map(({ arrival, retained, fromFeed, movement }, index) => {
             const secondsAway = Math.max(0, Math.round(arrival.eventTime - nowSeconds));
             const minutesAway = Math.floor(secondsAway / 60);
-            const proximity = !fromFeed ? "Last seen" : arrival.eventTime < nowSeconds - 5 ? "Passed" :
-              index === 0 ? "Next" : minutesAway < 1 ? "Due" : `${minutesAway} min`;
+            const proximity = !fromFeed ? "Last seen" : !movement && arrival.eventTime < nowSeconds - 5 ? "Passed" :
+              index === nextIndex ? "Next" : minutesAway < 1 ? "Due" : `${minutesAway} min`;
+            const approach = movement?.kind === "left" ? `Left ${movement.previousStopName || "Prev Stop"}`
+              : movement?.kind === "arriving" ? "Arriving" : null;
             const tripKey = feedScope ? arrival.id : arrivalIdentity(arrival);
             const expanded = selectedArrival != null && arrivalIdentity(selectedArrival) === tripKey;
             const panelId = `trip-path-${station?.id ?? providerId}-${index}`;
@@ -132,6 +136,7 @@ export function ArrivalBoard({ providerId, timezone, runtime, station, routeIds 
                     {feedScope && arrival.routeId != null && <small>Route {arrival.routeId}</small>}
                     {feedScope && arrival.direction != null && <small>Direction {arrival.direction}</small>}
                     {arrival.destinationName != null && <small>{arrival.destinationKind === "direction" ? "Toward" : "To"}</small>}
+                    {approach && <small className="arrival-approach">{approach}</small>}
                   </div>
                   <strong>{arrival.destinationName ?? (feedScope ? arrival.stopId ??
                     (arrival.stopSequence == null ? null : `Stop sequence ${arrival.stopSequence}`) : null)}</strong>
@@ -139,20 +144,34 @@ export function ArrivalBoard({ providerId, timezone, runtime, station, routeIds 
                     {arrival.tripId === arrival.id ? "Feed ID" : "Trip ID"} {compactTripId(arrival.tripId)}
                   </small>}
                 </div>
-                <div className="arrival-when">
-                  <span>{proximity}</span>
-                  <time
-                    className={isSchedule ? "arrival-time is-scheduled" : `arrival-time delay-${arrival.delayStatus}`}
-                    dateTime={new Date(arrival.eventTime * 1_000).toISOString()}
-                  >
-                    {presented ? `${presented.qualifier === "about" && !runtime.suppressApproximationMark ? "~" : ""}${presented.primary}` : timeFormatter.format(arrival.eventTime * 1_000)}
-                  </time>
-                  <div className="arrival-annotations">
-                    <small>{isSchedule ? arrival.eventKind === "departure" ? "Scheduled departure" : "Scheduled arrival" : fromFeed ? arrival.eventKind === "departure" ? "Departs" : "Arrives" : "Last prediction"}</small>
-                    {!isSchedule && <small className={`delay-label delay-${arrival.delayStatus}`}>{semantic?.kind === "estimate" && semantic.toleranceSeconds != null
-                      ? uncertaintyLabel(semantic.toleranceSeconds) : arrival.delayLabel}</small>}
+                {/* WebKit can retain the narrower NEXT grid track when switching to DEPARTS IN. */}
+                {movement?.kind === "departing" ? (
+                  <div className="arrival-when"><strong className="arrival-departing">Departing</strong></div>
+                ) : movement?.kind === "countdown" ? (
+                  <div key="countdown" className="arrival-when is-countdown">
+                    <span>{movement.predictionOnly ? "Departs In" : "In Station"}</span>
+                    <time className="arrival-countdown" aria-live="off" dateTime={`PT${movement.seconds}S`}
+                      aria-label={`Estimated departure in ${movement.seconds} seconds`}>
+                      {String(movement.seconds).padStart(3, "0")}
+                    </time>
+                    <div className="arrival-annotations" aria-hidden="true"><small>Seconds</small></div>
                   </div>
-                </div>
+                ) : (
+                  <div className="arrival-when">
+                    <span>{proximity}</span>
+                    <time
+                      className={isSchedule ? "arrival-time is-scheduled" : `arrival-time delay-${arrival.delayStatus}`}
+                      dateTime={new Date(arrival.eventTime * 1_000).toISOString()}
+                    >
+                      {presented ? `${presented.qualifier === "about" && !runtime.suppressApproximationMark ? "~" : ""}${presented.primary}` : timeFormatter.format(arrival.eventTime * 1_000)}
+                    </time>
+                    <div className="arrival-annotations">
+                      <small>{isSchedule ? arrival.eventKind === "departure" ? "Scheduled departure" : "Scheduled arrival" : fromFeed ? arrival.eventKind === "departure" ? "Departs" : "Arrives" : "Last prediction"}</small>
+                      {!isSchedule && <small className={`delay-label delay-${arrival.delayStatus}`}>{semantic?.kind === "estimate" && semantic.toleranceSeconds != null
+                        ? uncertaintyLabel(semantic.toleranceSeconds) : arrival.delayLabel}</small>}
+                    </div>
+                  </div>
+                )}
                 {canExpand && <ChevronDown className={expanded ? "arrival-disclosure is-open" : "arrival-disclosure"} size={15} aria-hidden="true" />}
                 {canExpand && <span className="sr-only">{expanded ? "Hide" : "Show"} stop-by-stop times</span>}
                 </Row>

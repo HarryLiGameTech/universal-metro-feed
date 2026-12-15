@@ -21,12 +21,18 @@ export interface ProviderRuntime {
   arrivalSource: "prediction" | "schedule";
   feedLabel: string;
   refreshIntervalMs: number;
+  originDeparture?: ProviderManifest["originDeparture"];
   /** Keep prediction semantics while allowing a provider to omit the visual ~ prefix. */
   suppressApproximationMark?: boolean;
 }
 
 /** The registry selects one adapter; the UI only consumes the shared contracts. */
 export async function runtimeForProvider(manifest: ProviderManifest): Promise<ProviderRuntime> {
+  const runtime = await adapterRuntime(manifest);
+  return manifest.originDeparture ? { ...runtime, originDeparture: manifest.originDeparture } : runtime;
+}
+
+async function adapterRuntime(manifest: ProviderManifest): Promise<ProviderRuntime> {
   if (manifest.id === "bart" || manifest.id === "cta") {
     const { gtfsRailRuntime } = await import("./rail/gtfs-runtime");
     return gtfsRailRuntime(manifest);
@@ -37,7 +43,7 @@ export async function runtimeForProvider(manifest: ProviderManifest): Promise<Pr
   }
   if (manifest.predictions.kind === "gtfs-realtime" && manifest.predictions.adapter === "mta" &&
       manifest.schedule.kind === "clockface") {
-    const { mtaLoaders } = await import("./mta/runtime");
+    const { createMtaLoaders } = await import("./mta/runtime");
     const { clockfaceTimetableLoader } = await import("./mta/clockface-timetable");
     const clockfaceConfig = {
       ...manifest.schedule,
@@ -45,7 +51,7 @@ export async function runtimeForProvider(manifest: ProviderManifest): Promise<Pr
       runId: import.meta.env.VITE_CLOCKFACE_RUN_ID || manifest.schedule.runId,
     };
     return {
-      ...mtaLoaders,
+      ...createMtaLoaders(),
       loadTimetable: clockfaceTimetableLoader(clockfaceConfig),
       arrivalSource: "prediction",
       feedLabel: "MTA feed",
