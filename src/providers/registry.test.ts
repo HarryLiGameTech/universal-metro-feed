@@ -10,6 +10,14 @@ import { parseProviderCatalog, parseProviderManifest, parseProviderRegistry } fr
 import { runtimeForProvider } from "./runtime";
 
 describe("provider configuration", () => {
+  it("passes origin cutoffs to any adapter and rejects invalid seconds", async () => {
+    const originDeparture = { departingSeconds: 25, byRoute: { X: 35 } };
+    const manifest = parseProviderManifest({ ...pathManifestFixture, originDeparture }, "path-rail");
+    expect((await runtimeForProvider(manifest)).originDeparture).toEqual(originDeparture);
+    for (const invalid of [{ departingSeconds: -1 }, { byRoute: { X: 1.5 } }, { byRoute: "15" }]) {
+      expect(() => parseProviderManifest({ ...manifest, originDeparture: invalid }, "path-rail")).toThrow();
+    }
+  });
   it("registers Ningbo as a partial HTTP schedule with no predictions or line topology", () => {
     expect(parseProviderRegistry(registryFixture).providers.find((provider) => provider.id === "nbrt-subway")?.cities)
       .toMatchObject([{ id: "cn-zj-ningbo" }]);

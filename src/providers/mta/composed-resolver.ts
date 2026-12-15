@@ -15,6 +15,7 @@ import { fetchTimetableSource, type TimetableSource } from "../../lib/timetable"
 import { loadProviderCatalog } from "../registry";
 import type { Arrival, ArrivalSnapshot, Direction } from "../../types";
 import { mtaPredictedTime, mtaScheduledTime } from "./time-policy";
+import type { MtaStopHistory } from "./movement";
 
 const providerId = "mta-subway";
 
@@ -23,6 +24,7 @@ interface MtaTopology {
 }
 
 interface MtaFeedSnapshot {
+  history?: MtaStopHistory;
   feed: transit_realtime.FeedMessage;
   feedTimestamp: number;
   fetchedAt: number;
@@ -76,7 +78,7 @@ class MtaScheduleSource implements ScheduleSource<TimetableSource> {
 }
 
 class MtaPredictionSource implements PredictionSource<MtaFeedSnapshot> {
-  constructor(private readonly getFeed = fetchMtaFeed) {}
+  constructor(private readonly getFeed = fetchMtaFeed, private readonly history?: MtaStopHistory) {}
 
   async load(query: PlatformQuery, context: ResolutionContext): Promise<Resolved<MtaFeedSnapshot>> {
     validateQuery(query);
@@ -84,7 +86,7 @@ class MtaPredictionSource implements PredictionSource<MtaFeedSnapshot> {
     const feedTimestamp = feed.header.timestamp == null ? 0 : Number(feed.header.timestamp.toString());
     const fetchedAt = Math.floor(Date.now() / 1_000);
     return {
-      data: { feed, feedTimestamp, fetchedAt },
+      data: { feed, feedTimestamp, fetchedAt, history: this.history },
       generatedAt: fetchedAt,
       validUntil: feedTimestamp + 90,
       freshness: context.nowSeconds - feedTimestamp > 90 ? "stale" : "live",
@@ -105,6 +107,7 @@ const mtaFusionPolicy: FusionPolicy<MtaTopology, TimetableSource, MtaFeedSnapsho
       direction,
       schedule?.data,
       topology.data.stationNames,
+      prediction.data.history,
     );
 
     return {
@@ -172,9 +175,10 @@ export async function fetchComposedMtaArrivalsForRoutes(
   routeIds: readonly string[],
   direction: Direction,
   signal?: AbortSignal,
+  history?: MtaStopHistory,
 ): Promise<ArrivalSnapshot> {
   if (routeIds.length === 0) throw new Error("Select at least one line.");
-  if (routeIds.length === 1) return fetchComposedMtaArrivals(stationId, routeIds[0]!, direction, signal);
+  if (!history && routeIds.length === 1) return fetchComposedMtaArrivals(stationId, routeIds[0]!, direction, signal);
 
   // Multiple MTA routes frequently share a GTFS-Realtime endpoint. Resolve
   // each route through the same composed pipeline, but download that feed once.
@@ -187,7 +191,7 @@ export async function fetchComposedMtaArrivalsForRoutes(
       feedPromises.set(feedName, pending);
     }
     return pending;
-  });
+  }, history);
   const resolver = new CompositeMetroDataResolver(
     new MtaTopologySource(),
     new MtaScheduleSource(),

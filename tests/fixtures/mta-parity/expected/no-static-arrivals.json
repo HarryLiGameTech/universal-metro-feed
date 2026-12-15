@@ -17,6 +17,16 @@
     },
     {
       "id": "origin-departure",
+      "serviceDate": "20260915",
+      "movement": {
+        "state": "origin-departure",
+        "observedAt": { "kind": "exact", "epochSeconds": 1789473600, "resolution": "second", "timezone": "America/New_York" },
+        "validUntil": { "kind": "exact", "epochSeconds": 1789473690, "resolution": "second", "timezone": "America/New_York" },
+        "expectedDepartureAt": {
+          "kind": "estimate", "epochSeconds": 1789474250, "resolution": "second",
+          "timezone": "America/New_York", "toleranceSeconds": null
+        }
+      },
       "tripId": "048600_1..N03R",
       "routeId": "1",
       "stopId": "127N",

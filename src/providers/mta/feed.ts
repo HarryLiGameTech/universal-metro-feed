@@ -1,4 +1,5 @@
-import type { transit_realtime } from "gtfs-realtime-bindings";
+import bindings, { type transit_realtime } from "gtfs-realtime-bindings";
+import { indexMtaMovements, type MtaStopHistory } from "./movement";
 import { fetchTimetableSource, findScheduledEventTime, type TimetableSource } from "../../lib/timetable";
 import type { Arrival, ArrivalSnapshot, DelayStatus, Direction } from "../../types";
 import { fetchGtfsRealtimeFeed } from "../gtfs-realtime/source";
@@ -48,6 +49,11 @@ function numberFromLong(value: number | { toString(): string } | null | undefine
   return value == null ? null : Number(value.toString());
 }
 
+function eventSeconds(event?: transit_realtime.TripUpdate.IStopTimeEvent | null) {
+  // Protobuf supplies zero on the prototype for delay-only events.
+  return event && Object.hasOwn(event, "time") ? numberFromLong(event.time) : null;
+}
+
 function parentStopId(stopId: string | null | undefined) {
   if (!stopId) return null;
   return /[NS]$/.test(stopId) ? stopId.slice(0, -1) : stopId;
@@ -82,23 +88,36 @@ export function normalizeArrivals(
   direction: Direction,
   timetableSource?: TimetableSource | null,
   stationNameLookup: ReadonlyMap<string, string> = new Map(),
+  history?: MtaStopHistory,
 ): ArrivalSnapshot {
   const selectedStopId = `${stationId}${direction}`;
   const arrivals: Arrival[] = [];
+  const movementFor = indexMtaMovements(feed, stationNameLookup, timetableSource, history);
+  const tripStatus = bindings.transit_realtime.TripDescriptor.ScheduleRelationship;
+  const stopStatus = bindings.transit_realtime.TripUpdate.StopTimeUpdate.ScheduleRelationship;
 
   for (const entity of feed.entity) {
     const tripUpdate = entity.tripUpdate;
-    if (!tripUpdate || tripUpdate.trip.routeId !== routeId) continue;
+    if (entity.isDeleted || !tripUpdate || tripUpdate.trip.routeId !== routeId ||
+        tripUpdate.trip.scheduleRelationship === tripStatus.CANCELED ||
+        tripUpdate.trip.scheduleRelationship === tripStatus.DELETED) continue;
 
     const updates = tripUpdate.stopTimeUpdate ?? [];
     const selected = updates.find((update) => update.stopId === selectedStopId);
-    if (!selected) continue;
+    if (!selected || selected.scheduleRelationship === stopStatus.SKIPPED ||
+        selected.scheduleRelationship === stopStatus.NO_DATA) continue;
 
-    const arrivalTime = numberFromLong(selected.arrival?.time);
-    const departureTime = numberFromLong(selected.departure?.time);
-    const eventTime = arrivalTime ?? departureTime;
+    const arrivalTime = eventSeconds(selected.arrival);
+    const departureTime = eventSeconds(selected.departure);
+    const movement = movementFor(tripUpdate, selected, arrivalTime, departureTime);
+    // A confirmed stop can anchor the row even if both predictions are absent.
+    const stopEstimate = movement?.state === "at-station" && movement.stoppedAt?.kind === "estimate"
+      ? movement.stoppedAt.epochSeconds : null;
+    const isOrigin = movement?.state === "origin-departure" ||
+      (movement?.state === "at-station" && movement.expectedDepartureAt != null);
+    const eventTime = isOrigin ? departureTime : arrivalTime ?? departureTime ?? stopEstimate;
     if (eventTime == null) continue;
-    const eventKind = arrivalTime == null ? "departure" : "arrival";
+    const eventKind = isOrigin || (arrivalTime == null && departureTime != null) ? "departure" : "arrival";
     const tripId = tripUpdate.trip.tripId ?? entity.id;
     const serviceDate = tripUpdate.trip.startDate;
     const scheduledTime = timetableSource && serviceDate
@@ -110,6 +129,8 @@ export function normalizeArrivals(
     const destinationId = parentStopId(updates.at(-1)?.stopId);
     arrivals.push({
       id: entity.id,
+      ...(movement && serviceDate ? { movement, serviceDate } : {}),
+      ...(Object.hasOwn(selected, "stopSequence") ? { stopSequence: selected.stopSequence } : {}),
       tripId,
       routeId,
       stopId: selectedStopId,

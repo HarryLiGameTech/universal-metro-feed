@@ -102,27 +102,28 @@ await forEachCsvRow("stop_times.txt", (row) => {
     departure: row.departure_time || null,
   });
   tripStops.set(row.trip_id, stops);
-
-  const timetableKey = platformRouteKey;
-  const byService = timetables.get(timetableKey) ?? new Map();
-  const events = byService.get(trip.serviceId) ?? [];
-  events.push({
-    tripId: row.trip_id,
-    arrival: row.arrival_time || null,
-    departure: row.departure_time || null,
-  });
-  byService.set(trip.serviceId, events);
-  timetables.set(timetableKey, byService);
 });
 
 // A shared name or parent station is not proof that two lines share a segment.
 // Record the actual directed adjacent stop pairs from trip stop sequences.
 const adjacentSegments = new Map();
 for (const [tripId, stops] of tripStops) {
-  const routeId = trips.get(tripId)?.routeId;
-  if (!routeId) continue;
+  const { routeId, serviceId } = trips.get(tripId);
   stops.sort((left, right) => left.sequence - right.sequence);
-  for (let index = 1; index < stops.length; index += 1) {
+  for (const [index, stop] of stops.entries()) {
+    // Keep the actual predecessor per trip (including express patterns) in the
+    // platform shard so the arrivals board doesn't need to fetch entire paths.
+    const platform = `${stop.stopId.slice(0, -1)}/${routeId}-${stop.stopId.at(-1)}`;
+    const byService = timetables.get(platform) ?? new Map();
+    const events = byService.get(serviceId) ?? [];
+    events.push({
+      tripId, arrival: stop.arrival, departure: stop.departure,
+      stopSequence: stop.sequence, previousStopId: stops[index - 1]?.stopId,
+    });
+    byService.set(serviceId, events);
+    timetables.set(platform, byService);
+
+    if (index === 0) continue;
     const previous = stops[index - 1].stopId;
     const current = stops[index].stopId;
     if (previous === current) continue;

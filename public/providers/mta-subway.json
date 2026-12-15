@@ -4,6 +4,10 @@
   "timezone": "America/New_York",
   "defaultStationId": "127",
   "sourceUrl": "https://api.mta.info/",
+  "originDeparture": {
+    "departingSeconds": 30,
+    "byRoute": { "1": 15, "2": 15, "3": 15, "7": 75, "7X": 75, "E": 75 }
+  },
   "topology": {
     "kind": "clockface-compat-static",
     "catalogUrl": "/providers/mta-subway/catalog.json"

@@ -146,8 +146,13 @@ main {
 .arrival-destination small, .arrival-when small { font-family: "DM Mono", monospace; color: #8e8b84; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; }
 .arrival-destination strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 500; }
 .arrival-destination .arrival-trip { letter-spacing: 0.02em; text-transform: none; }
+.arrival-destination .arrival-approach { display: inline-flex; align-items: center; gap: 7px; color: #7de0b7; font-size: 11px; letter-spacing: .055em; overflow-wrap: anywhere; }
+.arrival-approach::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.arrival-departing { grid-column: 1 / -1; color: #ff4778; font: 500 clamp(20px, 3vw, 30px) "DM Mono", monospace; letter-spacing: -.045em; }
+.arrival-countdown { color: #528bff; font-weight: 500; }
 .partial-feed-warning { padding: 10px 34px; border-bottom: 1px solid #594b36; color: #ffcd86; font-family: "DM Mono", monospace; font-size: 10px; }
 .arrival-when { display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 16px; text-align: right; }
+.arrival-when.is-countdown { white-space: nowrap; }
 .arrival-when > span { color: #aaa79f; font-family: "DM Mono", monospace; font-size: 11px; text-transform: uppercase; }
 .arrival-when time { font-family: "DM Mono", monospace; font-size: clamp(20px, 3vw, 30px); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .arrival-annotations { grid-column: 2; display: flex; justify-content: flex-end; gap: 10px; white-space: nowrap; }
@@ -261,6 +266,11 @@ main {
   .timetable-minutes { gap: 7px 13px; padding-inline: 14px; }
   .timetable-footer { padding: 0 20px; flex-wrap: wrap; }
   .page-footer { gap: 10px; flex-direction: column; }
+}
+
+@media (max-width: 440px) {
+  .board-header { flex-wrap: wrap; gap: 12px; }
+  .board-eyebrow, .board-eyebrow .route-bullet-group { flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
