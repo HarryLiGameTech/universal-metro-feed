@@ -6,10 +6,19 @@ import pathManifestFixture from "../../public/providers/path-rail.json";
 import pathCatalogFixture from "../../public/providers/path-rail/catalog.json";
 import nbrtManifestFixture from "../../public/providers/nbrt-subway.json";
 import toeiManifestFixture from "../../public/providers/toei-subway.json";
+import { hasCoordinates, nearbyStations } from "../lib/nearby-stations";
 import { parseProviderCatalog, parseProviderManifest, parseProviderRegistry } from "./registry";
 import { runtimeForProvider } from "./runtime";
 
 describe("provider configuration", () => {
+  it("allows an optional positive integer limit on nearby station names", () => {
+    expect(parseProviderManifest(manifestFixture, "mta-subway").nearbyStationLimit).toBe(6);
+    expect(parseProviderManifest(mbtaManifestFixture, "mbta-subway").nearbyStationLimit).toBeUndefined();
+    for (const nearbyStationLimit of [0, -2, 1.5, "3", null, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() => parseProviderManifest({ ...manifestFixture, nearbyStationLimit }, "mta-subway")).toThrow();
+    }
+  });
+
   it("passes origin cutoffs to any adapter and rejects invalid seconds", async () => {
     const originDeparture = { departingSeconds: 25, byRoute: { X: 35 } };
     const manifest = parseProviderManifest({ ...pathManifestFixture, originDeparture }, "path-rail");
@@ -94,6 +103,8 @@ describe("provider configuration", () => {
     });
     const catalog = parseProviderCatalog(pathCatalogFixture, "path-rail");
     expect(catalog.stations).toHaveLength(13);
+    expect(catalog.stations.every(hasCoordinates)).toBe(true);
+    expect(nearbyStations(catalog.stations, { latitude: 40.713, longitude: -74.012 })[0]?.name).toBe("World Trade Center");
     expect(catalog.stations.find((station) => station.id === "JSQ")?.routes[0]?.directions)
       .toEqual(["ToNJ", "ToNY"]);
   });

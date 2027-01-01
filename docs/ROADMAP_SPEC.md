@@ -62,6 +62,12 @@ schedule coverage are configured independently. MBTA retains full-day schedules
 and live predictions; NBRT remains a partial schedule source with no trip expansion.
 See [Proprietary HTTP sources](PROPRIETARY_HTTP.md) for the implemented boundaries.
 
+### Nearby stations on the live board
+
+The locate button requests a single position and selects the closest station in the current provider's catalog. The browser computes straight-line distances locally and excludes entries without usable coordinates or farther than 100 km. The app retains the normal last-viewed station preference and never stores the device coordinates. The timetable selector stays independent.
+
+The optional top-level `nearbyStationLimit` in each [provider manifest](../public/providers/mta-subway.json) accepts a positive integer and defaults to 6. Each exact station name takes one slot, ranked by its closest entry. All qualifying entries for that name remain selectable in distance order, including entries on other lines.
+
 ## 2. Product and Engineering Goals
 
 ### 2.1 Product goals

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, ChevronDown, ExternalLink } from "lucide-react";
 import type { Direction } from "./types";
 import { isSharedLineGroup } from "./lib/platform-selection";
+import { DEFAULT_NEARBY_STATION_LIMIT } from "./lib/nearby-stations";
 import { CatalogContext } from "./providers/catalog-context";
 import { loadProviderCatalog, loadProviderManifest, loadProviderRegistry, type ProviderCatalog, type ProviderDescriptor, type ProviderManifest } from "./providers/registry";
 import { ArrivalBoard } from "./components/ArrivalBoard";
@@ -222,6 +223,7 @@ function PlatformView({ descriptor, catalog, manifest, runtime, providerId }: {
       {runtime.showRealtime !== false && <div className="workspace">
         <SelectorPanel
           idPrefix="realtime"
+          nearbyStationLimit={runtime.arrivalSource === "prediction" ? manifest.nearbyStationLimit ?? DEFAULT_NEARBY_STATION_LIMIT : undefined}
           station={station}
           routeIds={routeIds}
           direction={direction}

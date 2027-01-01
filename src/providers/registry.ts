@@ -44,6 +44,8 @@ export interface ProviderManifest {
   timezone: string;
   sourceUrl?: string;
   refreshIntervalMs?: number;
+  /** Maximum number of distinct station names in nearby results. Defaults to 6. */
+  nearbyStationLimit?: number;
   originDeparture?: OriginDeparturePolicy;
   defaultStationId?: string;
   topology: TopologyConfig;
@@ -174,6 +176,8 @@ export function parseProviderManifest(value: unknown, expectedId: string): Provi
       (value.observations !== undefined && !isOptionalGtfsRealtimeConfig(value.observations)) ||
       (value.alerts !== undefined && !isOptionalGtfsRealtimeConfig(value.alerts)) ||
       (value.sourceUrl !== undefined && typeof value.sourceUrl !== "string") ||
+      (value.nearbyStationLimit !== undefined && (typeof value.nearbyStationLimit !== "number" ||
+        !Number.isSafeInteger(value.nearbyStationLimit) || value.nearbyStationLimit < 1)) ||
       (value.originDeparture !== undefined && !isOriginDeparturePolicy(value.originDeparture)) ||
       (value.defaultStationId !== undefined && typeof value.defaultStationId !== "string") ||
       (value.refreshIntervalMs !== undefined && (typeof value.refreshIntervalMs !== "number" || value.refreshIntervalMs < 5_000))) {
