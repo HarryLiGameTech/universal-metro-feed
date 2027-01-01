@@ -61,6 +61,30 @@ describe("station search", () => {
     expect(ids("东门口天一")).toEqual(["E"]);
   });
 
+  it("does not create a substring from the end of a station name and the start of its alias", () => {
+    const catalog = [
+      station("74", "清水浦（东方理工）", "2"),
+      station("17", "东门口（天一广场）", "1"),
+      station("158", "镇海大道（慈海）", "5"),
+      station("187", "云飞路（康桥南）", "7"),
+    ];
+    for (const query of ["浦东", "水浦东方", "浦东 2", "口天", "道慈", "路康"]) {
+      expect(searchStations(catalog, {}, query), query).toEqual([]);
+    }
+    for (const query of ["水浦", "东方理工", "方理", "清水浦东", "清水浦东方理工", "清水浦(东方理工)", "清水浦东方 2"]) {
+      expect(searchStations(catalog, {}, query), query).toEqual([catalog[0]]);
+    }
+  });
+
+  it("keeps joined searches starting at a word boundary with a parenthesized line name", () => {
+    const catalog = [station("A", "Belmont (Red/Brown/Purple)"), station("B", "Oak Park (Blue)", "X")];
+    expect(searchStations(catalog, {}, "montr")).toEqual([]);
+    expect(searchStations(catalog, {}, "belmontred")).toEqual([catalog[0]]);
+    expect(searchStations(catalog, {}, "redbrown")).toEqual([catalog[0]]);
+    expect(searchStations(catalog, {}, "parkblue")).toEqual([catalog[1]]);
+    expect(searchStations(catalog, {}, "parkblue X")).toEqual([catalog[1]]);
+  });
+
   it("joins words within each search field without merging unrelated names, IDs or lines", () => {
     expect(searchStations(stations, routes, "broadwayexpress")).toEqual([stations[0]]);
     expect(searchStations(stations, routes, "timessq broadway")).toEqual([stations[0]]);

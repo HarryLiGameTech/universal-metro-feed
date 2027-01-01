@@ -8,12 +8,24 @@ function normalize(value: string): string {
 function searchableName(value: string) {
   // Ignore separators while matching, but keep word breaks to rank "57 St-7 Av" ahead of "67 Av" for "7av".
   const wordBreaks: number[] = [];
+  const sections: string[] = [];
   let name = "";
-  for (const word of normalize(value).split(" ")) {
-    if (name) wordBreaks.push(name.length);
-    name += word;
+  for (const part of value.split(/[()（）]/u)) {
+    const section = normalize(part);
+    if (!section) continue;
+    const start = name.length;
+    for (const word of section.split(" ")) {
+      wordBreaks.push(name.length);
+      name += word;
+    }
+    sections.push(name.slice(start));
   }
-  return { name, wordBreaks };
+
+  // Only a word prefix can cross parentheses, e.g. "清水浦东" in "清水浦（东方理工）".
+  const startsAtWord = (term: string) => wordBreaks.some((offset) => name.startsWith(term, offset));
+  const matchesTerm = (term: string) => sections.some((section) => section.includes(term))
+    || (sections.length > 1 && startsAtWord(term));
+  return { name, wordBreaks, startsAtWord, matchesTerm };
 }
 
 function searchableMetadata(station: Station, routes: Record<string, Route>) {
@@ -38,15 +50,15 @@ export function searchStations(stations: readonly Station[], routes: Record<stri
   const metadataMatches: Station[] = [];
 
   for (const station of stations) {
-    const { name, wordBreaks } = searchableName(station.name);
+    const { name, wordBreaks, startsAtWord, matchesTerm } = searchableName(station.name);
     if (name === phrase) exact.push(station);
     else if (name.startsWith(phrase)) {
       if (wordBreaks.includes(phrase.length)) wholeWordPrefixes.push(station);
       else prefixes.push(station);
-    } else if (wordBreaks.some((offset) => name.startsWith(phrase, offset))) {
+    } else if (startsAtWord(phrase)) {
       wordStarts.push(station);
     } else {
-      const extraTerms = terms.filter((term) => !name.includes(term));
+      const extraTerms = terms.filter((term) => !matchesTerm(term));
       if (extraTerms.length === 0) {
         otherNames.push(station);
         continue;
@@ -56,7 +68,7 @@ export function searchStations(stations: readonly Station[], routes: Record<stri
       if (!extraTerms.every((term) => metadata.some((field) => field.includes(term)))) continue;
 
       // Prefer "7av Q" on the Q line over a partial match in "Queens Blvd Express".
-      const nameTerms = terms.filter((term) => name.includes(term));
+      const nameTerms = terms.filter(matchesTerm);
       if (nameTerms.join("") === name && extraTerms.every((term) => metadata.includes(term))) {
         exactNamesWithMetadata.push(station);
       } else {
