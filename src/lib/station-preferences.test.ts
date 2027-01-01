@@ -1,14 +1,30 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FAVORITES_COOKIE, LAST_STATION_COOKIE, initialStationId, readFavorites, readLastStation, saveFavorites, saveLastStation } from "./station-preferences";
+import {
+  FAVORITES_COOKIE, HOME_STATIONS_COOKIE, LAST_STATION_COOKIE, initialStationId,
+  readFavorites, readHomeStations, readLastStation, saveFavorites, saveHomeStations, saveLastStation,
+} from "./station-preferences";
 import type { Station } from "../types";
 
 beforeEach(() => {
-  for (const name of [FAVORITES_COOKIE, LAST_STATION_COOKIE]) document.cookie = `${name}=; Path=/; Max-Age=0`;
+  for (const name of [FAVORITES_COOKIE, HOME_STATIONS_COOKIE, LAST_STATION_COOKIE]) document.cookie = `${name}=; Path=/; Max-Age=0`;
 });
 afterEach(() => vi.restoreAllMocks());
 
 describe("station cookies", () => {
+  it("validates Home entries independently and ignores malformed cookies", () => {
+    expect(readHomeStations()).toEqual({});
+    for (const invalid of ["%E0%A4%A", "null", '["station"]', '"station"']) {
+      document.cookie = `${HOME_STATIONS_COOKIE}=${invalid}; Path=/`;
+      expect(readHomeStations()).toEqual({});
+    }
+    const entries = { "mta-subway": "127", "toei-subway": "新宿", "": "id", bad: "", wrong: 42, deleted: null };
+    document.cookie = `${HOME_STATIONS_COOKIE}=${encodeURIComponent(JSON.stringify(entries))}; Path=/`;
+    expect(readHomeStations()).toEqual({ "mta-subway": "127", "toei-subway": "新宿" });
+    expect(saveHomeStations({})).toBe("saved");
+    expect(readHomeStations()).toEqual({});
+  });
+
   it("keeps exactly one provider/station pair and replaces the previous visit", () => {
     expect(readLastStation()).toBeNull();
     expect(saveLastStation({ providerId: "mta-subway", stationId: "127" })).toBe("saved");
@@ -54,6 +70,8 @@ describe("station cookies", () => {
     vi.spyOn(document, "cookie", "set").mockImplementation(() => { throw new Error("Cookies disabled"); });
     expect(readLastStation()).toBeNull();
     expect(readFavorites()).toEqual([]);
+    expect(readHomeStations()).toEqual({});
+    expect(saveHomeStations({ cta: "1" })).toBe("unavailable");
     expect(saveLastStation({ providerId: "cta", stationId: "1" })).toBe("unavailable");
     expect(saveFavorites([])).toBe("unavailable");
   });

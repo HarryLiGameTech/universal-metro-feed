@@ -1,12 +1,17 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
-import { readFavorites, readLastStation, sameStation, saveFavorites, saveLastStation, type StationReference } from "../lib/station-preferences";
+import {
+  readFavorites, readHomeStations, readLastStation, sameStation, saveFavorites, saveHomeStations, saveLastStation,
+  type HomeStations, type StationReference,
+} from "../lib/station-preferences";
 
 interface StationPreferences {
   lastStation: StationReference | null;
   favorites: readonly StationReference[];
+  homes: Readonly<HomeStations>;
   message: string;
   rememberStation(station: StationReference): void;
   toggleFavorite(station: StationReference): void;
+  toggleHome(station: StationReference): void;
 }
 
 const PreferencesContext = createContext<StationPreferences | null>(null);
@@ -14,6 +19,7 @@ const PreferencesContext = createContext<StationPreferences | null>(null);
 export function StationPreferencesProvider({ children }: { children: ReactNode }) {
   const [lastStation, setLastStation] = useState(readLastStation);
   const [favorites, setFavorites] = useState(readFavorites);
+  const [homes, setHomes] = useState(readHomeStations);
   const [message, setMessage] = useState("");
 
   const rememberStation = useCallback((station: StationReference) => {
@@ -36,7 +42,22 @@ export function StationPreferencesProvider({ children }: { children: ReactNode }
       : "");
   }
 
-  return <PreferencesContext.Provider value={{ lastStation, favorites, message, rememberStation, toggleFavorite }}>
+  function toggleHome({ providerId, stationId }: StationReference) {
+    const next = { ...homes };
+    if (homes[providerId] === stationId) delete next[providerId];
+    else next[providerId] = stationId;
+    const result = saveHomeStations(next);
+    if (result === "full") {
+      setMessage("Home station storage is full. Remove a Home station before adding another.");
+      return;
+    }
+    setHomes(next);
+    setMessage(result === "unavailable"
+      ? "Home changes only apply to this visit. Check your browser’s cookie settings to save them."
+      : "");
+  }
+
+  return <PreferencesContext.Provider value={{ lastStation, favorites, homes, message, rememberStation, toggleFavorite, toggleHome }}>
     {children}
   </PreferencesContext.Provider>;
 }

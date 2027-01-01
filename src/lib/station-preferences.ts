@@ -8,6 +8,9 @@ export interface StationReference {
 
 export const LAST_STATION_COOKIE = "metro_last_station_v1";
 export const FAVORITES_COOKIE = "metro_favorites_v1";
+export const HOME_STATIONS_COOKIE = "metro_home_stations_v1";
+/** One exact station entry per provider, independent of the last viewed station. */
+export type HomeStations = Record<string, string>;
 const MAX_COOKIE_LENGTH = 3800;
 const MAX_AGE = 365 * 24 * 60 * 60;
 
@@ -38,6 +41,13 @@ export function readLastStation(): StationReference | null {
   if (!value || typeof value !== "object") return null;
   const { providerId, stationId } = value as Partial<StationReference>;
   return isId(providerId) && isId(stationId) ? { providerId, stationId } : null;
+}
+
+export function readHomeStations(): HomeStations {
+  const value = readJsonCookie(HOME_STATIONS_COOKIE);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([providerId, stationId]) =>
+    isId(providerId) && isId(stationId)));
 }
 
 export function readFavorites(): StationReference[] {
@@ -73,6 +83,10 @@ function writeJsonCookie(name: string, value: unknown): SaveResult {
 
 export function saveLastStation(station: StationReference): SaveResult {
   return writeJsonCookie(LAST_STATION_COOKIE, station);
+}
+
+export function saveHomeStations(homes: HomeStations): SaveResult {
+  return writeJsonCookie(HOME_STATIONS_COOKIE, homes);
 }
 
 export function saveFavorites(favorites: readonly StationReference[]): SaveResult {

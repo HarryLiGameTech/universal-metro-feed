@@ -4,7 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { FAVORITES_COOKIE, LAST_STATION_COOKIE, readFavorites, readLastStation, saveLastStation } from "./lib/station-preferences";
+import {
+  FAVORITES_COOKIE, HOME_STATIONS_COOKIE, LAST_STATION_COOKIE,
+  readFavorites, readHomeStations, readLastStation, saveHomeStations, saveLastStation,
+} from "./lib/station-preferences";
 import type { ProviderCatalog, ProviderDescriptor, ProviderManifest } from "./providers/registry";
 import type { ProviderRuntime } from "./providers/runtime";
 
@@ -37,7 +40,7 @@ function cacheProvider(id: string, showRealtime = true) {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  for (const name of [FAVORITES_COOKIE, LAST_STATION_COOKIE]) document.cookie = `${name}=; Path=/; Max-Age=0`;
+  for (const name of [FAVORITES_COOKIE, HOME_STATIONS_COOKIE, LAST_STATION_COOKIE]) document.cookie = `${name}=; Path=/; Max-Age=0`;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -108,6 +111,72 @@ function setupNearby() {
   };
   return { getPosition, resolve, runtime };
 }
+
+describe("Home stations", () => {
+  const goHome = ".station-go-home";
+  const currentHome = ".station-current .station-home";
+  const firstResultHome = "#realtime-station-results .station-home";
+
+  it("shares Home across panels, preserves favorites and Last Viewed, and only navigates on shortcut click", async () => {
+    await renderApp();
+    expect(container.querySelector<HTMLButtonElement>(goHome)?.disabled).toBe(true);
+    await search("saved");
+    await click(firstResultHome);
+    expect(currentStations()).toEqual(["mta-subway default", "mta-subway default"]);
+    expect(readFavorites()).toEqual([]);
+    expect(readLastStation()?.stationId).toBe("default");
+    expect(readHomeStations()).toEqual({ "mta-subway": "saved" });
+    await click("#realtime-station-results .station-favorite");
+    await reloadApp();
+    expect(currentStations()).toEqual(["mta-subway default", "mta-subway default"]);
+    expect(container.querySelectorAll('.station-results .station-home[aria-pressed="true"]')).toHaveLength(2);
+    await search("first");
+    await click(goHome);
+    expect(currentStations()).toEqual(["mta-subway saved", "mta-subway default"]);
+    expect(readLastStation()?.stationId).toBe("saved");
+    expect(container.querySelector<HTMLInputElement>("#realtime-station-search")?.value).toBe("");
+    await click(".timetable-workspace .station-go-home");
+    expect(currentStations()).toEqual(["mta-subway saved", "mta-subway saved"]);
+    await click(currentHome);
+    expect(readHomeStations()).toEqual({});
+    expect(readFavorites()).toEqual([{ providerId: "mta-subway", stationId: "saved" }]);
+    expect(container.querySelectorAll(".station-go-home:disabled")).toHaveLength(2);
+  });
+
+  it("replaces only the matching provider's Home and ignores removed entries", async () => {
+    saveHomeStations({ "mta-subway": "gone", cta: "default" });
+    await renderApp();
+    expect(container.querySelector<HTMLButtonElement>(goHome)?.disabled).toBe(true);
+    await click(currentHome);
+    expect(readHomeStations()).toEqual({ "mta-subway": "default", cta: "default" });
+    await changeProvider("cta");
+    await search("saved");
+    await click(firstResultHome);
+    expect(readHomeStations()).toEqual({ "mta-subway": "default", cta: "saved" });
+    await changeProvider("mta-subway");
+    expect(container.querySelector(currentHome)?.getAttribute("aria-pressed")).toBe("true");
+    await click(currentHome);
+    expect(readHomeStations()).toEqual({ cta: "saved" });
+  });
+
+  it("distinguishes same-name entries in Nearby and cancels a pending location request on Home navigation", async () => {
+    const { resolve, runtime } = setupNearby();
+    await renderApp();
+    await click(locate);
+    await resolve();
+    await click(firstResultHome);
+    expect(readHomeStations()).toEqual({ "mta-subway": "725" });
+    await click('#realtime-station-results [aria-label="Set Times Sq-42 St (1) as Home"]');
+    expect(readHomeStations()).toEqual({ "mta-subway": "127" });
+    expect(readLastStation()?.stationId).toBe("725");
+    expect(container.querySelectorAll('#realtime-station-results .station-home[aria-pressed="true"]')).toHaveLength(1);
+    await click(locate);
+    await click(goHome);
+    await resolve();
+    expect(readLastStation()?.stationId).toBe("127");
+    expect(runtime.loadArrivals).toHaveBeenLastCalledWith("127", ["1"], "N", expect.anything());
+  });
+});
 
 describe("nearby arrivals", () => {
   it("does not offer location on schedule-only boards", async () => {

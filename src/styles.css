@@ -62,15 +62,19 @@ main {
 .field-group { border: 0; padding: 0; margin: 0 0 26px; }
 .field-group label, .field-group legend { display: block; margin-bottom: 10px; color: var(--muted); font-family: "DM Mono", monospace; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
 
-.station-current { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
-.station-current > div { min-width: 0; }
+.station-current { display: flex; align-items: center; margin-bottom: 16px; }
+.station-current > div { flex: 1; min-width: 0; padding-right: 10px; }
 .station-caption { display: block; margin-bottom: 6px; color: var(--muted); font-family: "DM Mono", monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
 .station-current strong { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
-.station-favorite { display: grid; place-items: center; flex: 0 0 40px; width: 40px; min-height: 44px; border: 0; background: transparent; color: var(--muted); }
+.station-home, .station-favorite { display: grid; place-items: center; flex: 0 0 40px; width: 40px; min-height: 44px; border: 0; background: transparent; color: var(--muted); }
+.station-home:hover, .station-home[aria-pressed="true"] { color: var(--live); }
 .station-favorite:hover, .station-favorite.is-favorite { color: #a95315; }
-.station-filters { display: flex; gap: 6px; margin-bottom: 10px; }
+.station-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .station-filters button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 7px 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 11px; }
 .station-filters button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--panel); }
+.station-filters .station-go-home { margin-left: auto; color: #116a4a; }
+.station-go-home:enabled:hover { border-color: currentColor; }
+.station-go-home:disabled { color: var(--muted); opacity: 0.65; cursor: default; }
 .station-search-shell { position: relative; display: flex; align-items: center; border: 1px solid var(--line); background: white; }
 .station-search-shell > svg { position: absolute; left: 11px; pointer-events: none; color: var(--muted); }
 .station-search-shell:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(25, 25, 23, 0.08); }
@@ -280,6 +284,7 @@ main {
 }
 
 @media (max-width: 440px) {
+  .station-filters button { padding-inline: 7px; }
   .board-header { flex-wrap: wrap; gap: 12px; }
   .board-eyebrow, .board-eyebrow .route-bullet-group { flex-wrap: wrap; }
 }
