@@ -5,8 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import {
-  FAVORITES_COOKIE, HOME_STATIONS_COOKIE, LAST_STATION_COOKIE,
-  readFavorites, readHomeStations, readLastStation, saveHomeStations, saveLastStation,
+  FAVORITES_COOKIE, HOME_PREFERENCES_COOKIE, HOME_STATIONS_COOKIE, LAST_STATION_COOKIE,
+  readFavorites, readHomePreferences, readHomeStations, readLastStation, saveHomePreferences, saveHomeStations, saveLastStation,
 } from "./lib/station-preferences";
 import type { ProviderCatalog, ProviderDescriptor, ProviderManifest } from "./providers/registry";
 import type { ProviderRuntime } from "./providers/runtime";
@@ -40,7 +40,9 @@ function cacheProvider(id: string, showRealtime = true) {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  for (const name of [FAVORITES_COOKIE, HOME_STATIONS_COOKIE, LAST_STATION_COOKIE]) document.cookie = `${name}=; Path=/; Max-Age=0`;
+  for (const name of [FAVORITES_COOKIE, HOME_STATIONS_COOKIE, HOME_PREFERENCES_COOKIE, LAST_STATION_COOKIE]) {
+    document.cookie = `${name}=; Path=/; Max-Age=0`;
+  }
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -175,6 +177,100 @@ describe("Home stations", () => {
     await resolve();
     expect(readLastStation()?.stationId).toBe("127");
     expect(runtime.loadArrivals).toHaveBeenLastCalledWith("127", ["1"], "N", expect.anything());
+  });
+});
+
+describe("Home lines and direction", () => {
+  const north = ".direction-row:first-child";
+  const south = ".direction-row:last-child";
+  const saved = '.direction-home[aria-pressed="true"]';
+
+  function setupLines(sharedBothWays = true) {
+    const { catalog, manifest, runtime } = cacheProvider("mta-subway");
+    const stations = catalog.stations.map((station) => station.id !== "default" ? station : {
+      ...station, routes: ["A", "B"].map((routeId) => ({
+        routeId, directions: ["N", "S"],
+        adjacentSegments: { N: ["a>b"], S: [sharedBothWays || routeId === "A" ? "b>a" : "b>c"] },
+      })),
+    });
+    client.setQueryData(["provider", "mta-subway"], { catalog: { ...catalog, stations }, manifest, runtime });
+    return runtime;
+  }
+
+  it("saves the indicated row without switching direction, and clears just the preference on a second click", async () => {
+    const runtime = setupLines();
+    await renderApp();
+    expect(container.querySelector(".direction-home")).toBeNull();
+    await click(".station-current .station-home");
+    expect(container.querySelectorAll(".direction-home")).toHaveLength(4);
+    await click(`${south} .direction-home`);
+    expect(container.querySelectorAll(`${north} .direction-option[aria-pressed="true"]`)).toHaveLength(2);
+    expect(container.querySelectorAll(saved)).toHaveLength(2);
+    expect(readHomePreferences()["mta-subway"]).toEqual({ stationId: "default", routeIds: ["A"], direction: "S" });
+
+    await click('[aria-label="Line B"]');
+    expect(container.querySelectorAll(saved)).toHaveLength(1);
+    await click(`${north} .direction-home`);
+    expect(readHomePreferences()["mta-subway"]?.routeIds).toEqual(["B"]);
+    expect(container.querySelector(`.timetable-workspace ${saved}`)).toBeNull();
+    await click(`${south} .direction-option`);
+    expect(readHomePreferences()["mta-subway"]?.direction).toBe("N");
+    await click(".timetable-workspace .station-go-home");
+    expect(runtime.loadTimetable).toHaveBeenLastCalledWith("default", ["B"], "N", expect.anything(), expect.anything());
+    expect(runtime.loadArrivals).toHaveBeenLastCalledWith("default", ["B"], "S", expect.anything());
+    await click(`${north} .direction-home`);
+    expect(readHomePreferences()).toEqual({});
+    expect(readHomeStations()).toEqual({ "mta-subway": "default" });
+  });
+
+  it("restores Any line on explicit Home navigation only and keeps live and timetable views independent", async () => {
+    const runtime = setupLines();
+    await renderApp();
+    await click(".station-current .station-home");
+    await click(".shared-line-option");
+    await click(`${south} .direction-home`);
+    await search("first");
+    await click("#realtime-station-results .station-result-choice");
+    await reloadApp();
+    expect(currentStations()).toEqual(["mta-subway first", "mta-subway first"]);
+    expect(container.querySelector(".direction-home")).toBeNull();
+    await search("default");
+    await click("#realtime-station-results .station-result-choice");
+    expect(runtime.loadArrivals).toHaveBeenLastCalledWith("default", ["A"], "N", expect.anything());
+    await click(".station-go-home");
+    expect(runtime.loadArrivals).toHaveBeenLastCalledWith("default", ["A", "B"], "S", expect.anything());
+    expect(currentStations()[1]).toBe("mta-subway first");
+    await click(".timetable-workspace .station-go-home");
+    expect(runtime.loadTimetable).toHaveBeenLastCalledWith("default", ["A", "B"], "S", expect.anything(), expect.anything());
+    expect(container.querySelectorAll(saved)).toHaveLength(2);
+  });
+
+  it("rejects invalid shared directions and falls back after a catalog change", async () => {
+    const runtime = setupLines(false);
+    saveHomeStations({ "mta-subway": "default" });
+    saveHomePreferences({ "mta-subway": { stationId: "default", routeIds: ["A", "B"], direction: "S" } });
+    await renderApp();
+    await click(".shared-line-option");
+    expect(container.querySelector(`${south} .direction-home:disabled`)).not.toBeNull();
+    expect(container.querySelector(saved)).toBeNull();
+    await click(".station-go-home");
+    expect(runtime.loadArrivals).toHaveBeenLastCalledWith("default", ["A"], "N", expect.anything());
+  });
+
+  it("clears only the affected provider's preference on replacing or removing Home", async () => {
+    await renderApp();
+    for (const provider of ["mta-subway", "cta"]) {
+      await changeProvider(provider);
+      await click(".station-current .station-home");
+      await click(".direction-home");
+    }
+    expect(Object.keys(readHomePreferences())).toHaveLength(2);
+    await click("#realtime-station-results .station-home");
+    expect(Object.keys(readHomePreferences())).toEqual(["mta-subway"]);
+    await changeProvider("mta-subway");
+    await click(".station-current .station-home");
+    expect(readHomePreferences()).toEqual({});
+    expect(container.querySelector(".direction-home")).toBeNull();
   });
 });
 

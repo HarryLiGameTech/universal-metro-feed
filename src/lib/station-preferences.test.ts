@@ -1,17 +1,36 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  FAVORITES_COOKIE, HOME_STATIONS_COOKIE, LAST_STATION_COOKIE, initialStationId,
-  readFavorites, readHomeStations, readLastStation, saveFavorites, saveHomeStations, saveLastStation,
+  FAVORITES_COOKIE, HOME_PREFERENCES_COOKIE, HOME_STATIONS_COOKIE, LAST_STATION_COOKIE, initialStationId,
+  readFavorites, readHomePreferences, readHomeStations, readLastStation, resolveHomePreference,
+  saveFavorites, saveHomePreferences, saveHomeStations, saveLastStation,
 } from "./station-preferences";
 import type { Station } from "../types";
 
 beforeEach(() => {
-  for (const name of [FAVORITES_COOKIE, HOME_STATIONS_COOKIE, LAST_STATION_COOKIE]) document.cookie = `${name}=; Path=/; Max-Age=0`;
+  for (const name of [FAVORITES_COOKIE, HOME_STATIONS_COOKIE, HOME_PREFERENCES_COOKIE, LAST_STATION_COOKIE]) {
+    document.cookie = `${name}=; Path=/; Max-Age=0`;
+  }
 });
 afterEach(() => vi.restoreAllMocks());
 
 describe("station cookies", () => {
+  it("keeps valid Home preferences even if other entries are malformed", () => {
+    const valid = { stationId: "新宿", routeIds: ["S"], direction: "0" };
+    const entries = {
+      toei: valid, incomplete: {}, wrong: null, empty: { ...valid, routeIds: [] },
+      duplicate: { ...valid, routeIds: ["S", "S"] }, badLine: { ...valid, routeIds: [null] },
+      badDirection: { ...valid, direction: 0 }, badStation: { ...valid, stationId: "" },
+    };
+    document.cookie = `${HOME_PREFERENCES_COOKIE}=${encodeURIComponent(JSON.stringify(entries))}; Path=/`;
+    expect(readHomePreferences()).toEqual({ toei: valid });
+    const station = { id: "新宿", name: "新宿", latitude: null, longitude: null, routes: [{ routeId: "S", directions: ["0"] }] };
+    expect(resolveHomePreference(station, valid)).toEqual({ routeIds: ["S"], direction: "0" });
+    expect(resolveHomePreference(station, { ...valid, stationId: "other" })).toBeUndefined();
+    expect(resolveHomePreference(station, { ...valid, routeIds: ["B"] })).toBeUndefined();
+    expect(resolveHomePreference(station, { ...valid, direction: "1" })).toBeUndefined();
+  });
+
   it("validates Home entries independently and ignores malformed cookies", () => {
     expect(readHomeStations()).toEqual({});
     for (const invalid of ["%E0%A4%A", "null", '["station"]', '"station"']) {
@@ -72,6 +91,7 @@ describe("station cookies", () => {
     expect(readFavorites()).toEqual([]);
     expect(readHomeStations()).toEqual({});
     expect(saveHomeStations({ cta: "1" })).toBe("unavailable");
+    expect(saveHomePreferences({})).toBe("unavailable");
     expect(saveLastStation({ providerId: "cta", stationId: "1" })).toBe("unavailable");
     expect(saveFavorites([])).toBe("unavailable");
   });

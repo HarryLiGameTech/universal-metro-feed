@@ -1,6 +1,8 @@
+import { House } from "lucide-react";
+import { useStationPreferences } from "../hooks/useStationPreferences";
 import { useCatalog } from "../providers/catalog-context";
 import { timetableDayLabels } from "../lib/service-date";
-import { directionDisplay, sharedLineGroups } from "../lib/platform-selection";
+import { canSelectPlatform, directionDisplay, sharedLineGroups, type PlatformSelection } from "../lib/platform-selection";
 import type { Direction, Station, TimetableDayType } from "../types";
 import { RouteBullet } from "./RouteBullet";
 import { StationPicker } from "./StationPicker";
@@ -11,7 +13,7 @@ interface SelectorPanelProps {
   station: Station;
   routeIds: readonly string[];
   direction: Direction;
-  onStationChange(stationId: string): void;
+  onStationChange(stationId: string, selection?: PlatformSelection): void;
   onRouteChange(routeId: string): void;
   onLineGroupChange(routeIds: string[]): void;
   onDirectionChange(direction: Direction): void;
@@ -34,7 +36,12 @@ export function SelectorPanel({
   timetableDay,
   onTimetableDayChange,
 }: SelectorPanelProps) {
-  const { routes } = useCatalog();
+  const { providerId, routes } = useCatalog();
+  const { homes, homePreferences, setHomePreference } = useStationPreferences();
+  const isHome = homes[providerId] === station.id;
+  const preference = homePreferences[providerId];
+  const homeLines = preference?.stationId === station.id && preference.routeIds.length === routeIds.length
+    && routeIds.every((id) => preference.routeIds.includes(id));
   const selectedRoute = station.routes.find((item) => item.routeId === routeIds[0]) ?? station.routes[0];
   const directions = (selectedRoute?.directions ?? []).filter((value) =>
     routeIds.every((routeId) => station.routes.some((item) => item.routeId === routeId && item.directions.includes(value))));
@@ -91,18 +98,33 @@ export function SelectorPanel({
         <div className="direction-options">
           {directions.map((value) => {
             const label = directionDisplay(station, routeIds, value);
+            const available = isHome && canSelectPlatform(station, routeIds, value);
+            const saved = available && homeLines && preference.direction === value;
+            const action = saved ? "Clear Home preference" : "Set as Home preference";
             return (
-              <button
-                key={value}
-                type="button"
-                className={value === direction ? "direction-option is-selected" : "direction-option"}
-                onClick={() => onDirectionChange(value)}
-                aria-pressed={value === direction}
-                title={label.full}
-              >
-                <span>{label.short}</span>
+              <div key={value} className={value === direction ? "direction-row is-selected" : "direction-row"}>
+                <button
+                  type="button"
+                  className="direction-option"
+                  onClick={() => onDirectionChange(value)}
+                  aria-pressed={value === direction}
+                  title={label.full}
+                >
+                  <span>{label.short}</span>
                   {!selectedRoute?.directionNames?.[value] && <small>{value}</small>}
-              </button>
+                </button>
+                {isHome && <button
+                  type="button"
+                  className="direction-home"
+                  aria-label={`${action} · ${routeIds.map((id) => routes[id]?.label ?? id).join(" / ")} · ${label.full}`}
+                  aria-pressed={saved}
+                  disabled={!available}
+                  title={available ? action : "Select a single line to save this direction"}
+                  onClick={() => setHomePreference(providerId, saved ? undefined : {
+                    stationId: station.id, routeIds: [...routeIds], direction: value,
+                  })}
+                ><House aria-hidden="true" size={18} fill={saved ? "currentColor" : "none"} /></button>}
+              </div>
             );
           })}
         </div>

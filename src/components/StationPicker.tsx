@@ -4,17 +4,19 @@ import { useCatalog } from "../providers/catalog-context";
 import { useNearbyStations } from "../hooks/useNearbyStations";
 import { useStationPreferences } from "../hooks/useStationPreferences";
 import { formatDistance } from "../lib/nearby-stations";
+import type { PlatformSelection } from "../lib/platform-selection";
+import { resolveHomePreference } from "../lib/station-preferences";
 import { searchStations } from "../lib/station-search";
 import type { Station } from "../types";
 
 export function StationPicker({ idPrefix, station, onStationChange, nearbyStationLimit }: {
   idPrefix: string;
   station: Station;
-  onStationChange(stationId: string): void;
+  onStationChange(stationId: string, selection?: PlatformSelection): void;
   nearbyStationLimit?: number;
 }) {
   const { providerId, routes, stations } = useCatalog();
-  const { favorites, toggleFavorite, homes, toggleHome, message } = useStationPreferences();
+  const { favorites, toggleFavorite, homes, homePreferences, toggleHome, message } = useStationPreferences();
   const home = stations.find((item) => item.id === homes[providerId]);
   const [query, setQuery] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -44,7 +46,7 @@ export function StationPicker({ idPrefix, station, onStationChange, nearbyStatio
     if (!home) return;
     showStations(false);
     setQuery("");
-    onStationChange(home.id);
+    onStationChange(home.id, resolveHomePreference(home, homePreferences[providerId]));
     // After clearing filters, reveal the entry without scrolling the entire page.
     requestAnimationFrame(() => {
       const list = resultsList.current;
