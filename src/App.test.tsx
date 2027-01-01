@@ -32,6 +32,7 @@ function cacheProvider(id: string, showRealtime = true) {
     loadTimetable: vi.fn().mockResolvedValue({ dateKey: "20261002", dayType: "weekday", availableDays: ["weekday"], hours: [], scheduledTrainCount: 0 }),
   };
   client.setQueryData(["provider", id], { catalog, manifest, runtime });
+  return { catalog, manifest, runtime };
 }
 
 beforeEach(() => {
@@ -80,6 +81,131 @@ async function changeProvider(id: string) {
   });
 }
 const currentStations = () => [...container.querySelectorAll(".station-current strong")].map((element) => element.textContent);
+
+const locate = 'button[aria-label="Find nearest station"]';
+const nearbyResults = "#realtime-station-results";
+
+function setupNearby() {
+  const getPosition = vi.fn<Geolocation["getCurrentPosition"]>();
+  vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: getPosition } });
+  const { catalog, manifest, runtime } = cacheProvider("mta-subway");
+  const stop = (id: string, name: string, latitude: number, routeId: string) => ({
+    id, name, latitude, longitude: -74, routes: [{ routeId, directions: ["N"] }],
+  });
+  client.setQueryData(["provider", "mta-subway"], {
+    catalog: { ...catalog, stations: [
+      stop("default", "Original", 40.2, "A"),
+      stop("127", "Times Sq-42 St", 40.003, "1"),
+      stop("next", "Next", 40.002, "B"),
+      stop("725", "Times Sq-42 St", 40.001, "7"),
+    ] },
+    manifest: { ...manifest, nearbyStationLimit: 2 },
+    runtime,
+  });
+  const resolve = async (latitude = 40) => {
+    const success = getPosition.mock.lastCall![0];
+    await act(async () => success({ coords: { latitude, longitude: -74 } } as GeolocationPosition));
+  };
+  return { getPosition, resolve, runtime };
+}
+
+describe("nearby arrivals", () => {
+  it("does not offer location on schedule-only boards", async () => {
+    const provider = cacheProvider("mta-subway");
+    client.setQueryData(["provider", "mta-subway"], {
+      ...provider, runtime: { ...provider.runtime, arrivalSource: "schedule" },
+    });
+    await renderApp();
+    expect(container.querySelector("#realtime-station-search")).not.toBeNull();
+    expect(container.querySelector(locate)).toBeNull();
+  });
+
+  it("keeps manual selection available when the browser cannot provide a position", async () => {
+    const { getPosition } = setupNearby();
+    vi.stubGlobal("isSecureContext", false);
+    await renderApp();
+    await click(locate);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("HTTPS");
+    expect(getPosition).not.toHaveBeenCalled();
+    vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("navigator", {});
+    await click(locate);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("unavailable");
+    await search("next");
+    await click(`${nearbyResults} .station-result-choice`);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(currentStations()).toEqual(["Next", "Original"]);
+  });
+
+  it("selects the nearest entry on the live board only, with a provider limit on names and selectable duplicate entries", async () => {
+    const { getPosition, resolve, runtime } = setupNearby();
+    await renderApp();
+    vi.mocked(runtime.loadTimetable!).mockClear();
+    expect(container.querySelectorAll(locate)).toHaveLength(1);
+    expect(getPosition).not.toHaveBeenCalled();
+    await search("orig");
+    await click(locate);
+    expect(getPosition).toHaveBeenCalledTimes(1);
+    expect(container.querySelector<HTMLButtonElement>(locate)?.disabled).toBe(true);
+    await resolve();
+
+    expect(currentStations()).toEqual(["Times Sq-42 St", "Original"]);
+    expect(runtime.loadArrivals).toHaveBeenLastCalledWith("725", ["7"], "N", expect.anything());
+    expect(runtime.loadTimetable).not.toHaveBeenCalled();
+    expect(container.querySelectorAll(`${nearbyResults} > li`)).toHaveLength(2);
+    const choices = container.querySelectorAll<HTMLButtonElement>(`${nearbyResults} .station-result-choice`);
+    expect(choices).toHaveLength(3);
+    expect(choices[0]?.textContent).toContain("111 m");
+    expect(choices[0]?.getAttribute("aria-current")).toBe("true");
+    expect(choices[1]?.textContent).toContain("334 m");
+    expect(choices[2]?.textContent).toContain("Next");
+    await act(async () => choices[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+    expect(document.activeElement).toBe(choices[1]);
+    await act(async () => choices[1]!.click());
+    expect(runtime.loadArrivals).toHaveBeenLastCalledWith("127", ["1"], "N", expect.anything());
+    expect(readLastStation()).toEqual({ providerId: "mta-subway", stationId: "127" });
+    await click('[aria-label="Close nearby stations"]');
+    expect(container.querySelectorAll(`${nearbyResults} > li`)).toHaveLength(4);
+    expect(currentStations()[1]).toBe("Original");
+  });
+
+  it("preserves search and station on denied permission, timeout or no nearby stations, and allows retry", async () => {
+    const { getPosition, resolve } = setupNearby();
+    await renderApp();
+    await search("orig");
+    for (const [code, text] of [[1, "denied"], [2, "unavailable"], [3, "timed out"]] as const) {
+      await click(locate);
+      await act(async () => getPosition.mock.lastCall![1]!({ code } as GeolocationPositionError));
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(text);
+    }
+    await click(locate);
+    await resolve(43);
+    expect(container.textContent).toContain("No stations within 100 km");
+    expect(container.querySelector<HTMLInputElement>("#realtime-station-search")?.value).toBe("orig");
+    expect(currentStations()).toEqual(["Original", "Original"]);
+    await click(locate);
+    await resolve();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(currentStations()[0]).toBe("Times Sq-42 St");
+  });
+
+  it("ignores stale location callbacks after typing or changing provider and never requests location without coordinates", async () => {
+    const { getPosition, resolve } = setupNearby();
+    await renderApp();
+    await click(locate);
+    await search("next");
+    await resolve();
+    expect(currentStations()[0]).toBe("Original");
+    expect(container.querySelectorAll(`${nearbyResults} > li`)).toHaveLength(1);
+    await click(locate);
+    await changeProvider("cta");
+    await resolve();
+    await click(locate);
+    expect(getPosition).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain("no station coordinates");
+    expect(readLastStation()).toEqual({ providerId: "cta", stationId: "default" });
+  });
+});
 
 describe("station selection and persistence", () => {
   it("starts at the default without cookies and restores the saved provider/station on reload", async () => {

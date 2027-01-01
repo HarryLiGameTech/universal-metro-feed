@@ -7,6 +7,7 @@ import { StationPicker } from "./StationPicker";
 
 interface SelectorPanelProps {
   idPrefix?: string;
+  nearbyStationLimit?: number;
   station: Station;
   routeIds: readonly string[];
   direction: Direction;
@@ -21,6 +22,7 @@ interface SelectorPanelProps {
 
 export function SelectorPanel({
   idPrefix = "platform",
+  nearbyStationLimit,
   station,
   routeIds,
   direction,
@@ -43,7 +45,7 @@ export function SelectorPanel({
       <div className="section-kicker">Choose your station and direction</div>
       <h2 id={`${idPrefix}-selector-title`}>Where are you waiting?</h2>
 
-      <StationPicker idPrefix={idPrefix} station={station} onStationChange={onStationChange} />
+      <StationPicker idPrefix={idPrefix} station={station} onStationChange={onStationChange} nearbyStationLimit={nearbyStationLimit} />
 
       <fieldset className="field-group">
         <legend>Line</legend>

@@ -5,18 +5,18 @@
     "PATH": { "id": "PATH", "name": "PATH", "label": "P", "color": "#555555", "textColor": "#ffffff" }
   },
   "stations": [
-    { "id": "NWK", "name": "Newark", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNY"], "directionNames": { "ToNY": "To New York" } }] },
-    { "id": "HAR", "name": "Harrison", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
-    { "id": "JSQ", "name": "Journal Square", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
-    { "id": "GRV", "name": "Grove Street", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
-    { "id": "NEW", "name": "Newport", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
-    { "id": "EXP", "name": "Exchange Place", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
-    { "id": "HOB", "name": "Hoboken", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
-    { "id": "WTC", "name": "World Trade Center", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ"], "directionNames": { "ToNJ": "To New Jersey" } }] },
-    { "id": "CHR", "name": "Christopher Street", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
-    { "id": "09S", "name": "9th Street", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
-    { "id": "14S", "name": "14th Street", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
-    { "id": "23S", "name": "23rd Street", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
-    { "id": "33S", "name": "33rd Street", "latitude": null, "longitude": null, "routes": [{ "routeId": "PATH", "directions": ["ToNJ"], "directionNames": { "ToNJ": "To New Jersey" } }] }
+    { "id": "NWK", "name": "Newark", "latitude": 40.734540, "longitude": -74.163750, "routes": [{ "routeId": "PATH", "directions": ["ToNY"], "directionNames": { "ToNY": "To New York" } }] },
+    { "id": "HAR", "name": "Harrison", "latitude": 40.739420, "longitude": -74.155870, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
+    { "id": "JSQ", "name": "Journal Square", "latitude": 40.733010, "longitude": -74.062890, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
+    { "id": "GRV", "name": "Grove Street", "latitude": 40.719660, "longitude": -74.042450, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
+    { "id": "NEW", "name": "Newport", "latitude": 40.726990, "longitude": -74.033830, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
+    { "id": "EXP", "name": "Exchange Place", "latitude": 40.716760, "longitude": -74.032380, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
+    { "id": "HOB", "name": "Hoboken", "latitude": 40.735860, "longitude": -74.029220, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
+    { "id": "WTC", "name": "World Trade Center", "latitude": 40.712710, "longitude": -74.011930, "routes": [{ "routeId": "PATH", "directions": ["ToNJ"], "directionNames": { "ToNJ": "To New Jersey" } }] },
+    { "id": "CHR", "name": "Christopher Street", "latitude": 40.732950, "longitude": -74.007070, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
+    { "id": "09S", "name": "9th Street", "latitude": 40.734240, "longitude": -73.999100, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
+    { "id": "14S", "name": "14th Street", "latitude": 40.737350, "longitude": -73.996840, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
+    { "id": "23S", "name": "23rd Street", "latitude": 40.742900, "longitude": -73.992780, "routes": [{ "routeId": "PATH", "directions": ["ToNJ", "ToNY"], "directionNames": { "ToNJ": "To New Jersey", "ToNY": "To New York" } }] },
+    { "id": "33S", "name": "33rd Street", "latitude": 40.749120, "longitude": -73.988270, "routes": [{ "routeId": "PATH", "directions": ["ToNJ"], "directionNames": { "ToNJ": "To New Jersey" } }] }
   ]
 }

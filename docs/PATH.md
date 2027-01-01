@@ -4,6 +4,8 @@ The PATH provider reads the Port Authority's [RidePATH JSON feed](https://www.pa
 
 The live source groups messages by `consideredStation` and direction (`ToNJ` or `ToNY`). The local station directory supplies display names for the 13 station codes; `target` and `headSign` supply each prediction's destination. The source does not provide a stable trip ID or platform. `PATH` is the service selector in the live board. The board retains prediction semantics while displaying the calculated time without a `~` prefix.
 
+For nearby arrivals, [the station directory](../public/providers/path-rail/catalog.json) uses `stop_lat` and `stop_lon` from the `place_<station code>` rows in the [official PATH GTFS](https://www.panynj.gov/content/dam/path/gtfs/PATH_GTFS.zip) file `stops.txt`. The coordinate snapshot has ZIP SHA-256 `590669ff73a8cfcce8f2c0b471c63aceb6f2ec844dc133e896e1b9f12714606b`. It is independent of the calendar snapshot below.
+
 ## Static timetable
 
 The static panel fetches `trainRuns` from Clockface's versioned PATH station timetable endpoint. Local development uses the existing `/clockface` Vite proxy and sets `VITE_PATH_CLOCKFACE_RUN_ID` in the ignored `.env.development.local`. Production sets `VITE_CLOCKFACE_BASE_URL` and `VITE_PATH_CLOCKFACE_RUN_ID` through GitHub Actions Variables; see [Clockface deployment](CLOCKFACE_FRONTEND.md).

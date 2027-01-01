@@ -3,6 +3,7 @@
   "id": "mta-subway",
   "timezone": "America/New_York",
   "defaultStationId": "127",
+  "nearbyStationLimit": 6,
   "sourceUrl": "https://api.mta.info/",
   "originDeparture": {
     "departingSeconds": 30,
