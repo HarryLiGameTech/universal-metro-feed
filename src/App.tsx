@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, ChevronDown, ExternalLink } from "lucide-react";
 import type { Direction } from "./types";
-import { isSharedLineGroup } from "./lib/platform-selection";
+import { isSharedLineGroup, type PlatformSelection } from "./lib/platform-selection";
 import { DEFAULT_NEARBY_STATION_LIMIT } from "./lib/nearby-stations";
 import { CatalogContext } from "./providers/catalog-context";
 import { loadProviderCatalog, loadProviderManifest, loadProviderRegistry, type ProviderCatalog, type ProviderDescriptor, type ProviderManifest } from "./providers/registry";
@@ -142,24 +142,21 @@ function PlatformView({ descriptor, catalog, manifest, runtime, providerId }: {
     rememberViewedStation(defaultStationId);
   }, [defaultStationId, rememberViewedStation]);
 
-  const selectPlatform = useCallback((nextStationId: string, nextRouteId?: string, nextDirection?: Direction) => {
+  const selectPlatform = useCallback((nextStationId: string, selection?: PlatformSelection) => {
     const nextStation = stations.find((item) => item.id === nextStationId);
     if (!nextStation) throw new Error(`Unknown station: ${nextStationId}`);
-    const nextRoute = nextStation.routes.find((item) => item.routeId === nextRouteId) ?? nextStation.routes[0];
+    const requestedRoute = nextStation.routes.find((item) => item.routeId === selection?.routeIds[0]);
+    const nextRoute = requestedRoute ?? nextStation.routes[0];
     if (!nextRoute) throw new Error(`No routes found for station ${nextStationId}`);
-    const resolvedDirection = nextDirection ?? nextRoute.directions[0] ?? "";
+    const resolvedDirection = selection?.direction ?? nextRoute.directions[0] ?? "";
     if (!nextRoute.directions.includes(resolvedDirection)) {
       throw new Error(`${nextRoute.routeId} does not serve ${nextStation.name} in direction ${resolvedDirection}`);
     }
     setStationId(nextStationId);
-    setRouteIds([nextRoute.routeId]);
+    setRouteIds(requestedRoute && selection ? selection.routeIds : [nextRoute.routeId]);
     setDirection(resolvedDirection);
     rememberViewedStation(nextStationId);
   }, [stations, rememberViewedStation]);
-
-  const selectStation = useCallback((nextStationId: string) => {
-    selectPlatform(nextStationId);
-  }, [selectPlatform]);
 
   function selectRoute(nextRouteId: string) {
     const nextRoute = station.routes.find((item) => item.routeId === nextRouteId);
@@ -210,7 +207,7 @@ function PlatformView({ descriptor, catalog, manifest, runtime, providerId }: {
             typeof values.direction !== "string") {
           throw new Error("stationId, routeId, and direction must be valid strings.");
         }
-        selectPlatform(values.stationId, values.routeId, values.direction);
+        selectPlatform(values.stationId, { routeIds: [values.routeId], direction: values.direction });
         return { stationId: values.stationId, routeId: values.routeId, direction: values.direction };
       },
     }, { signal: lifecycle.signal })).catch(() => undefined);
@@ -227,7 +224,7 @@ function PlatformView({ descriptor, catalog, manifest, runtime, providerId }: {
           station={station}
           routeIds={routeIds}
           direction={direction}
-          onStationChange={selectStation}
+          onStationChange={selectPlatform}
           onRouteChange={selectRoute}
           onLineGroupChange={selectLineGroup}
           onDirectionChange={selectDirection}

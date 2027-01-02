@@ -1,20 +1,23 @@
 import { useMemo, useRef, useState } from "react";
-import { LoaderCircle, LocateFixed, Search, Star, X } from "lucide-react";
+import { House, LoaderCircle, LocateFixed, Search, Star, X } from "lucide-react";
 import { useCatalog } from "../providers/catalog-context";
 import { useNearbyStations } from "../hooks/useNearbyStations";
 import { useStationPreferences } from "../hooks/useStationPreferences";
 import { formatDistance } from "../lib/nearby-stations";
+import type { PlatformSelection } from "../lib/platform-selection";
+import { resolveHomePreference } from "../lib/station-preferences";
 import { searchStations } from "../lib/station-search";
 import type { Station } from "../types";
 
 export function StationPicker({ idPrefix, station, onStationChange, nearbyStationLimit }: {
   idPrefix: string;
   station: Station;
-  onStationChange(stationId: string): void;
+  onStationChange(stationId: string, selection?: PlatformSelection): void;
   nearbyStationLimit?: number;
 }) {
   const { providerId, routes, stations } = useCatalog();
-  const { favorites, toggleFavorite, message } = useStationPreferences();
+  const { favorites, toggleFavorite, homes, homePreferences, toggleHome, message } = useStationPreferences();
+  const home = stations.find((item) => item.id === homes[providerId]);
   const [query, setQuery] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -39,16 +42,46 @@ export function StationPicker({ idPrefix, station, onStationChange, nearbyStatio
     if (resultsList.current) resultsList.current.scrollTop = 0;
   }
 
-  function favoriteButton(item: Station) {
+  function goHome() {
+    if (!home) return;
+    showStations(false);
+    setQuery("");
+    onStationChange(home.id, resolveHomePreference(home, homePreferences[providerId]));
+    // After clearing filters, reveal the entry without scrolling the entire page.
+    requestAnimationFrame(() => {
+      const list = resultsList.current;
+      const selected = list?.querySelector('[aria-current="true"]');
+      if (list && selected) {
+        list.scrollTop += selected.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      }
+    });
+  }
+
+  function lineLabels(item: Station) {
+    return item.routes.map(({ routeId }) => routes[routeId]?.label ?? routeId).join(" · ");
+  }
+
+  function preferenceButtons(item: Station) {
+    const isHome = home?.id === item.id;
     const saved = favoriteIds.has(item.id);
-    return <button
-      type="button"
-      className={saved ? "station-favorite is-favorite" : "station-favorite"}
-      aria-label={`${saved ? "Remove" : "Add"} ${item.name} ${saved ? "from" : "to"} favorites`}
-      aria-pressed={saved}
-      title={saved ? "Remove favorite" : "Save favorite"}
-      onClick={() => toggleFavorite({ providerId, stationId: item.id })}
-    ><Star aria-hidden="true" size={18} fill={saved ? "currentColor" : "none"} /></button>;
+    return <>
+      <button
+        type="button"
+        className="station-home"
+        aria-label={`${isHome ? "Unset" : "Set"} ${item.name} (${lineLabels(item)}) as Home`}
+        aria-pressed={isHome}
+        title={isHome ? "Remove Home station" : "Set as Home station"}
+        onClick={() => toggleHome({ providerId, stationId: item.id })}
+      ><House aria-hidden="true" size={18} fill={isHome ? "currentColor" : "none"} /></button>
+      <button
+        type="button"
+        className={saved ? "station-favorite is-favorite" : "station-favorite"}
+        aria-label={`${saved ? "Remove" : "Add"} ${item.name} ${saved ? "from" : "to"} favorites`}
+        aria-pressed={saved}
+        title={saved ? "Remove favorite" : "Save favorite"}
+        onClick={() => toggleFavorite({ providerId, stationId: item.id })}
+      ><Star aria-hidden="true" size={18} fill={saved ? "currentColor" : "none"} /></button>
+    </>;
   }
 
   function stationChoice(item: Station, distance?: number, showName = true) {
@@ -74,22 +107,26 @@ export function StationPicker({ idPrefix, station, onStationChange, nearbyStatio
         }}
       >
         <span className={showName ? undefined : "sr-only"}>{item.name}</span>
-        <small>{item.routes.map(({ routeId }) => routes[routeId]?.label ?? routeId).join(" · ")}</small>
+        <small>{lineLabels(item)}</small>
         {distance !== undefined && <span className="station-distance">{formatDistance(distance)}</span>}
       </button>
-      {favoriteButton(item)}
+      {preferenceButtons(item)}
     </div>;
   }
 
   return <div className="field-group station-picker">
     <div className="station-current">
       <div><span className="station-caption">Viewing station</span><strong>{station.name}</strong></div>
-      {favoriteButton(station)}
+      {preferenceButtons(station)}
     </div>
     <div className="station-filters" aria-label="Filter stations">
       <button type="button" aria-pressed={!groups && !favoritesOnly} onClick={() => showStations(false)}>All stations</button>
       <button type="button" aria-pressed={favoritesOnly} onClick={() => showStations(true)}>
         <Star aria-hidden="true" size={13} />Favorites ({favoriteCount})
+      </button>
+      <button type="button" className="station-go-home" disabled={!home} onClick={goHome}
+        title={home ? `Go to ${home.name} (${lineLabels(home)})` : "Use the house next to a station to set Home"}>
+        <House aria-hidden="true" size={13} />Home
       </button>
     </div>
     <label className="sr-only" htmlFor={`${idPrefix}-station-search`}>Search stations</label>

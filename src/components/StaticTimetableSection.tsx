@@ -3,7 +3,7 @@ import { CalendarClock, RefreshCw } from "lucide-react";
 import { useCatalog } from "../providers/catalog-context";
 import { timetableDayLabels, timetableDayTypeForDate } from "../lib/service-date";
 import type { TimetableLoader } from "../providers/runtime";
-import { directionDisplay, isSharedLineGroup } from "../lib/platform-selection";
+import { directionDisplay, isSharedLineGroup, type PlatformSelection } from "../lib/platform-selection";
 import type { Direction, TimetableDayType, TimetableResult } from "../types";
 import { RouteBullet } from "./RouteBullet";
 import { SelectorPanel } from "./SelectorPanel";
@@ -36,13 +36,13 @@ export function StaticTimetableSection({ timezone, locality, loadTimetable, defa
   const [status, setStatus] = useState<"loading" | "error">("loading");
   const [error, setError] = useState("");
 
-  function selectStation(nextStationId: string) {
+  function selectStation(nextStationId: string, selection?: PlatformSelection) {
     const nextStation = stations.find((item) => item.id === nextStationId);
     const nextRoute = nextStation?.routes[0];
     if (!nextStation || !nextRoute) return;
     setStationId(nextStationId);
-    setRouteIds([nextRoute.routeId]);
-    setDirection(nextRoute.directions[0] ?? "");
+    setRouteIds(selection?.routeIds ?? [nextRoute.routeId]);
+    setDirection(selection?.direction ?? nextRoute.directions[0] ?? "");
     onStationViewed(nextStationId);
   }
 

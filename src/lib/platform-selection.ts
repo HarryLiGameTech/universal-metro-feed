@@ -1,5 +1,16 @@
 import type { Direction, Station } from "../types";
 
+export interface PlatformSelection {
+  routeIds: string[];
+  direction: Direction;
+}
+
+export function canSelectPlatform(station: Station, routeIds: readonly string[], direction: Direction) {
+  return routeIds.length === 1
+    ? station.routes.some((route) => route.routeId === routeIds[0] && route.directions.includes(direction))
+    : isSharedLineGroup(station, direction, routeIds);
+}
+
 /** Groups are based on one *directed* GTFS stop-to-stop segment, not co-location by name. */
 export function sharedLineGroups(station: Station, direction: Direction): string[][] {
   const routesBySegment = new Map<string, Set<string>>();

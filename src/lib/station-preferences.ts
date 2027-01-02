@@ -1,4 +1,5 @@
 import type { Station } from "../types";
+import { canSelectPlatform, type PlatformSelection } from "./platform-selection";
 
 /** Station IDs are only unique within a provider (which also identifies its city/system). */
 export interface StationReference {
@@ -8,6 +9,14 @@ export interface StationReference {
 
 export const LAST_STATION_COOKIE = "metro_last_station_v1";
 export const FAVORITES_COOKIE = "metro_favorites_v1";
+export const HOME_STATIONS_COOKIE = "metro_home_stations_v1";
+export const HOME_PREFERENCES_COOKIE = "metro_home_preferences_v1";
+/** One exact station entry per provider, independent of the last viewed station. */
+export type HomeStations = Record<string, string>;
+export interface HomePreference extends PlatformSelection {
+  stationId: string;
+}
+export type HomePreferences = Record<string, HomePreference>;
 const MAX_COOKIE_LENGTH = 3800;
 const MAX_AGE = 365 * 24 * 60 * 60;
 
@@ -38,6 +47,33 @@ export function readLastStation(): StationReference | null {
   if (!value || typeof value !== "object") return null;
   const { providerId, stationId } = value as Partial<StationReference>;
   return isId(providerId) && isId(stationId) ? { providerId, stationId } : null;
+}
+
+export function readHomeStations(): HomeStations {
+  const value = readJsonCookie(HOME_STATIONS_COOKIE);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([providerId, stationId]) =>
+    isId(providerId) && isId(stationId)));
+}
+
+export function readHomePreferences(): HomePreferences {
+  const value = readJsonCookie(HOME_PREFERENCES_COOKIE);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const entries: [string, HomePreference][] = [];
+  for (const [providerId, entry] of Object.entries(value)) {
+    if (!isId(providerId) || !entry || typeof entry !== "object") continue;
+    const { stationId, routeIds, direction } = entry as Partial<HomePreference>;
+    if (!isId(stationId) || !isId(direction) || !Array.isArray(routeIds) || !routeIds.length ||
+        !routeIds.every(isId) || new Set(routeIds).size !== routeIds.length) continue;
+    entries.push([providerId, { stationId, routeIds, direction }]);
+  }
+  return Object.fromEntries(entries);
+}
+
+// The station, routes and directed shared segments can change between catalog releases.
+export function resolveHomePreference(station: Station, preference?: HomePreference): PlatformSelection | undefined {
+  if (preference?.stationId !== station.id || !canSelectPlatform(station, preference.routeIds, preference.direction)) return;
+  return { routeIds: preference.routeIds, direction: preference.direction };
 }
 
 export function readFavorites(): StationReference[] {
@@ -73,6 +109,14 @@ function writeJsonCookie(name: string, value: unknown): SaveResult {
 
 export function saveLastStation(station: StationReference): SaveResult {
   return writeJsonCookie(LAST_STATION_COOKIE, station);
+}
+
+export function saveHomeStations(homes: HomeStations): SaveResult {
+  return writeJsonCookie(HOME_STATIONS_COOKIE, homes);
+}
+
+export function saveHomePreferences(preferences: HomePreferences): SaveResult {
+  return writeJsonCookie(HOME_PREFERENCES_COOKIE, preferences);
 }
 
 export function saveFavorites(favorites: readonly StationReference[]): SaveResult {

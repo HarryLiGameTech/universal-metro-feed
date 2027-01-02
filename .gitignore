@@ -8,3 +8,4 @@ public/providers/mta-subway/catalog.json
 .env
 .env.*
 !.env.example
+/docs/PHASE_2C_IOS_WIDGET.md
